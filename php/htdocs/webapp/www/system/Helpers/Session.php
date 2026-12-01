@@ -121,7 +121,9 @@ class Session
      */
     public static function regenerate()
     {
-        session_regenerate_id(true);
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_regenerate_id(true);
+        }
 
         return session_id();
     }

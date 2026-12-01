@@ -159,6 +159,16 @@ class MembersTest extends HttpTestCase
         $this->assertNull($this->signedIn(), 'The account must be activated first');
     }
 
+    public function testSignupNeedsTheFormToken(): void
+    {
+        $this->get('/members/signup');
+        $form = ['userName' => 'tomjones', 'firstName' => 'Tom', 'lastName' => 'Jones', 'email' => 'tom@example.org',
+            'password' => 'secret12', 'passwordConfirm' => 'secret12', 'tou' => 1, 'sof' => 1, 'projects' => 'tn', 'proj_lang' => 'en'];
+
+        $this->assertRedirectedTo('members/signup', $this->post('/members/signup', $form));
+        $this->assertSame(1, self::db()->table('members')->count());
+    }
+
     public function testSignupRefusesBadInput(): void
     {
         foreach ([
@@ -206,6 +216,35 @@ class MembersTest extends HttpTestCase
         $this->assertSee(__('no_account_error'), $this->get("/members/activate/$tom/$token"), 'The link works once');
     }
 
+    public function testActivationEmailIsResentOnlyToTheVisitorWhoOwnsTheAccount(): void
+    {
+        $tom = $this->member(['email' => 'tom@example.org', 'active' => 0, 'verified' => 0, 'token' => str_repeat('a', 32),
+            'password' => password_hash(self::PASSWORD, PASSWORD_DEFAULT)]);
+
+        // A visitor who only knows (or guesses) the member's number
+        $this->assertSee(__('wrong_activation_member'), $this->get("/members/activate/resend/$tom"));
+        $this->login('tom@example.org', 'wrong');
+        $this->assertSee(__('wrong_activation_member'), $this->get("/members/activate/resend/$tom"));
+        $this->assertSame([], $this->mailer->sent);
+
+        // The member, after giving the right password at login
+        $this->login('tom@example.org', self::PASSWORD);
+        $this->assertStatus(200, $this->get("/members/activate/resend/$tom"));
+        $this->assertSame(['tom@example.org'], $this->mailer->sent[0]['to']);
+        $this->assertStringContainsString("members/activate/$tom/" . str_repeat('a', 32), $this->mailer->sent[0]['html']);
+    }
+
+    public function testActivationEmailCanBeResentRightAfterSignup(): void
+    {
+        $this->signup();
+        $tom = self::db()->table('members')->where('email', 'tom@example.org')->pluck('memberID');
+
+        $this->get("/members/activate/resend/$tom");
+
+        $this->assertSame(['tom@example.org'], end($this->mailer->sent)['to']);
+        $this->assertCount(3, $this->mailer->sent);
+    }
+
     // --- Password reset
 
     public function testPasswordResetSendsALinkThatSetsANewPasswordOnce(): void
@@ -219,6 +258,7 @@ class MembersTest extends HttpTestCase
 
         $new = ['password' => 'new password', 'passwordConfirm' => 'new password', 'submit' => 1];
         $this->assertSee(__('passwords_notmatch_error'), $this->submit($link, ['passwordConfirm' => 'other'] + $new));
+        $this->assertSee(__('password_short_error'), $this->submit($link, ['password' => '12345', 'passwordConfirm' => '12345'] + $new));
         $this->assertRedirectedTo('members/success', $this->submit($link, $new));
 
         $anna = $this->row($this->anna);
@@ -227,9 +267,25 @@ class MembersTest extends HttpTestCase
         $this->assertSee(__('no_account_error'), $this->get($link), 'The link works once');
     }
 
-    public function testPasswordResetForUnknownEmailSendsNothing(): void
+    public function testPasswordResetDoesNotTellWhetherAnEmailIsRegistered(): void
     {
-        $this->assertStatus(200, $this->submit('/members/passwordreset', ['email' => 'nobody@example.org']));
+        $this->assertRedirectedTo('members/success', $this->submit('/members/passwordreset', ['email' => 'nobody@example.org']));
+        $this->assertSame(__('pwresettoken_send_success'), $_SESSION[PREFIX . 'success']);
+        $this->assertSame([], $this->mailer->sent);
+
+        $this->submit('/members/passwordreset', ['email' => 'anna@example.org']);
+        $this->assertSame(__('pwresettoken_send_success'), $_SESSION[PREFIX . 'success']);
+        $this->assertCount(1, $this->mailer->sent);
+    }
+
+    public function testLocalInstallsShowTheResetLinkOnlyForRegisteredEmails(): void
+    {
+        $this->app['config']->set('app.type', 'local');
+
+        $this->assertSee(__('enter_valid_email_error'), $this->submit('/members/passwordreset', ['email' => 'nobody@example.org']));
+
+        $this->assertRedirectedTo('members/success', $this->submit('/members/passwordreset', ['email' => 'anna@example.org']));
+        $this->assertStringContainsString("members/resetpassword/$this->anna/" . $this->row($this->anna)->token, $_SESSION[PREFIX . 'success']);
         $this->assertSame([], $this->mailer->sent);
     }
 
