@@ -116,6 +116,10 @@ class MembersController extends Controller
         }
 
         if(!empty($_POST)) {
+            if (!Csrf::isTokenValid()) {
+                Url::redirect('members/profile');
+            }
+
             $_POST = Gump::xss_clean($_POST);
 
             $userName = isset($_POST["userName"]) ? $_POST['userName'] : "";
@@ -150,6 +154,11 @@ class MembersController extends Controller
 
             if (strlen($userName) < 5 || strlen($userName) > 20) {
                 $data["errors"]['userName'] = __('userName_length_error');
+            }
+
+            $byUserName = $this->memberRepo->getByUsername($userName);
+            if ($byUserName && $byUserName->memberID != $this->_member->memberID) {
+                $data["errors"]['userName'] = __('username_taken_error');
             }
 
             if (mb_strlen($firstName) < 2 || mb_strlen($firstName) > 20) {
@@ -740,7 +749,8 @@ class MembersController extends Controller
     {
         $member = $this->memberRepo->get($memberID);
 
-        if (!$member || $member->active) {
+        // Only for the visitor who just signed up or gave the right password at login
+        if (!$member || $member->active || Session::get("activation_member_id") != $member->memberID) {
             $error[] = __("wrong_activation_member");
         } else {
             AMQPMailer::sendView(
@@ -749,11 +759,6 @@ class MembersController extends Controller
                 [$member->email],
                 __('activate_account_title')
             );
-
-            $token = md5(uniqid(rand(), true));
-            $tokenDate = date('Y-m-d H:i:s',time());
-            $member->token = $token;
-            $member->tokenDate = $tokenDate;
 
             $msg = __('resend_activation_success_message');
             Session::set('success', $msg);
@@ -815,6 +820,7 @@ class MembersController extends Controller
                             $updated = $this->memberRepo->save($member);
 
                             if ($updated) {
+                                Session::regenerate();
                                 Session::set('memberID', $member->memberID);
                                 Session::set('userName', $member->userName);
                                 Session::set('firstName', $member->firstName);
@@ -841,6 +847,7 @@ class MembersController extends Controller
                                 $error[] = __('user_login_error');
                             }
                         } else {
+                            Session::set("activation_member_id", $member->memberID);
                             $error[] = __('not_activated_email') .
                                 " <a href='/members/activate/resend/".$member->memberID."'>".
                                 __("send_activation_instructions")."</a>";
@@ -877,6 +884,10 @@ class MembersController extends Controller
 
         if (isset($_POST['email']))
         {
+            if (!Csrf::isTokenValid()) {
+                Url::redirect('members/signup');
+            }
+
             $_POST = Gump::xss_clean($_POST);
 
             $_POST = Gump::filter_input($_POST, [
@@ -1095,6 +1106,10 @@ class MembersController extends Controller
 
             if(!isset($error)) {
                 $member = $this->memberRepo->getByEmail($email);
+                $remote = Config::get("app.type") == "remote";
+                // On the server the answer does not tell whether the email is registered
+                $msg = __('pwresettoken_send_success');
+
                 if($member) {
                     $token = md5(uniqid(rand(), true));
                     $tokenDate = date('Y-m-d H:i:s',time());
@@ -1103,18 +1118,19 @@ class MembersController extends Controller
                     $member->tokenDate = $tokenDate;
                     $member->save();
 
-                    if(Config::get("app.type") == "remote") {
+                    if($remote) {
                         AMQPMailer::sendView(
                             "Emails/Auth/PasswordReset",
                             ["member" => $member],
                             [$member->email],
                             __('passwordreset_title')
                         );
-                        $msg = __('pwresettoken_send_success');
                     } else {
                         $msg = __("passwordreset_link_message", ["link" => '<a href="'.site_url('members/resetpassword/' .$member->memberID."/".$member->token).'">'.site_url('members/resetpassword/' .$member->memberID."/".$member->token).'</a>']);
                     }
+                }
 
+                if($member || $remote) {
                     Session::set('success', $msg);
 
                     Url::redirect('members/success');
@@ -1177,7 +1193,7 @@ class MembersController extends Controller
                     $password = $_POST['password'];
                     $passwordConfirm = $_POST['passwordConfirm'];
 
-                    if (strlen($password) < 5) {
+                    if (strlen($password) < 6) {
                         $error[] = __('password_short_error');
                     } elseif ($password != $passwordConfirm) {
                         $error[] = __('passwords_notmatch_error');
@@ -1249,6 +1265,12 @@ class MembersController extends Controller
     public function sendMessageToAdmin()
     {
         $response = ["success" => false];
+
+        if (!$this->_member) {
+            $response["errorType"] = "logout";
+            $response["error"] = __("not_loggedin_error");
+            return Response::json($response);
+        }
 
         if(Config::get("app.type") != "remote") {
             $response["errorType"] = "local";

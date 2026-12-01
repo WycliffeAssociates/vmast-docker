@@ -3,6 +3,7 @@
 namespace Tests\Http;
 
 use App\Models\ORM\Member;
+use App\Providers\AMQPMailerProvider;
 use Database\Connection;
 use Exception\RedirectToException;
 use Foundation\Application;
@@ -13,6 +14,7 @@ use ReflectionProperty;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+use Tests\FakeMailer;
 use Tests\Integration\Fixtures;
 
 /**
@@ -105,6 +107,14 @@ abstract class HttpTestCase extends TestCase
     protected function insert(string $table, array $row): int
     {
         return (int)self::db()->table($table)->insertGetId($row);
+    }
+
+    /** Replaces the RabbitMQ mailer; sent emails are kept in the returned fake. */
+    protected function fakeMailer(): FakeMailer
+    {
+        $this->app->registerDeferredProvider(AMQPMailerProvider::class, 'amqpmailer');
+        $this->app->instance('amqpmailer', $mailer = new FakeMailer());
+        return $mailer;
     }
 
     // --- Requests

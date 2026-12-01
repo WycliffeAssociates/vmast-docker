@@ -75,7 +75,11 @@ class Csrf
      */
     public static function isTokenValid($name = 'csrfToken')
     {
-        return (Request::post($name) == Session::get($name));
+        $expected = Session::get($name);
+        $given = Request::post($name);
+
+        // No token issued or none sent is never valid
+        return is_string($expected) && $expected !== '' && is_string($given) && hash_equals($expected, $given);
     }
 
 }
