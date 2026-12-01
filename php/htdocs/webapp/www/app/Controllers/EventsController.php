@@ -1190,10 +1190,13 @@ class EventsController extends Controller {
                                         $chaptersDB = $this->eventModel->getChapters($data["event"][0]->eventID);
 
                                         foreach ($chaptersDB as $chapter) {
+                                            $finalReview = $chapter["otherCheck"] ? (array)json_decode($chapter["otherCheck"], true) : [];
+
                                             $tmp["trID"] = $chapter["trID"];
                                             $tmp["memberID"] = $chapter["memberID"];
                                             $tmp["chunks"] = $chapter["chunks"] ? (array)json_decode($chapter["chunks"], true) : [];
-                                            $tmp["done"] = $chapter["done"];
+                                            $tmp["done"] = $chapter["chapter"] == $data["event"][0]->currentChapter
+                                                || ($finalReview[$chapter["chapter"]]["done"] ?? 0) == 1;
 
                                             $chapters[$chapter["chapter"]] = $tmp;
                                         }
