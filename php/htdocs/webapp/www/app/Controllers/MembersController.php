@@ -116,6 +116,10 @@ class MembersController extends Controller
         }
 
         if(!empty($_POST)) {
+            if (!Csrf::isTokenValid()) {
+                Url::redirect('members/profile');
+            }
+
             $_POST = Gump::xss_clean($_POST);
 
             $userName = isset($_POST["userName"]) ? $_POST['userName'] : "";
@@ -150,6 +154,11 @@ class MembersController extends Controller
 
             if (strlen($userName) < 5 || strlen($userName) > 20) {
                 $data["errors"]['userName'] = __('userName_length_error');
+            }
+
+            $byUserName = $this->memberRepo->getByUsername($userName);
+            if ($byUserName && $byUserName->memberID != $this->_member->memberID) {
+                $data["errors"]['userName'] = __('username_taken_error');
             }
 
             if (mb_strlen($firstName) < 2 || mb_strlen($firstName) > 20) {
@@ -1249,6 +1258,12 @@ class MembersController extends Controller
     public function sendMessageToAdmin()
     {
         $response = ["success" => false];
+
+        if (!$this->_member) {
+            $response["errorType"] = "logout";
+            $response["error"] = __("not_loggedin_error");
+            return Response::json($response);
+        }
 
         if(Config::get("app.type") != "remote") {
             $response["errorType"] = "local";
