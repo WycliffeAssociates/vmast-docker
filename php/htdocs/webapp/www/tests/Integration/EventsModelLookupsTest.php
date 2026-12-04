@@ -82,16 +82,6 @@ class EventsModelLookupsTest extends EventsModelTestCase
         $this->assertIsObject(self::db()->selectOne('SELECT 1 AS one'), 'fetch mode is restored');
     }
 
-    public function testMembersForProjectTypes(): void
-    {
-        $this->translator($this->translator, $this->eventID);
-        $notesEvent = $this->event($this->project(['glID' => $this->glID, 'bookProject' => 'tn']));
-        $this->translator($this->member(), $notesEvent);
-
-        $this->assertSame([$this->eventID], array_map(fn($t) => $t->eventID, $this->model->getMembersForProject(['ulb', 'udb'])));
-        $this->assertCount(2, $this->model->getMembersForProject(['ulb', 'tn']));
-    }
-
     public function testBooksOfTranslators(): void
     {
         $trID = $this->translator($this->translator, $this->eventID);

@@ -458,15 +458,6 @@ Route::group(["prefix" => "admin", "namespace" => "App\Controllers\Admin"], func
         ->where([
             "eventID" => "[0-9]+"
         ]);
-    Router::any("migrate/chapters", "AdminController@migrateChapters");
-    Router::any("migrate/questions_words", "AdminController@migrateQuestionsWords");
-    Router::any("migrate/8steps", "AdminController@migrate8steps");
-    Router::any("migrate/admins", "AdminController@migrateAdmins");
-    Router::any("migrate/obs", "AdminController@migrateObs");
-    Router::any("migrate/project_names", "AdminController@migrateProjectNames");
-    Router::any("migrate/input_mode", "AdminController@migrateInputMode");
-    Router::any("migrate/vbv", "AdminController@migrateVerseByVerseCheck");
-    Router::any("migrate/book_chapter_titles", "AdminController@migrateBookChapterTitles");
 });
 
 /** End default Routes */
