@@ -77,6 +77,19 @@ class RadioWorkflowTest extends WorkflowTestCase
         $this->assertSame('translating', $this->eventState());
     }
 
+    public function testTranslatorLeftWithoutAChapterStaysOnTheRadioPages(): void
+    {
+        $this->confirm();                                        // pray → consume
+
+        // The facilitator takes the chapter away while Tom is reading it
+        self::db()->table('chapters')->where('eventID', $this->eventID)->delete();
+        self::db()->table('translators')->where('trID', $this->trID)->update(['currentChapter' => 0]);
+
+        $this->assertRedirectedTo("events/translator-rad/$this->eventID", $this->as($this->tom)->get($this->translatorPage));
+        $this->assertSame('none', $this->tom()->step);
+        $this->assertRedirectedTo("events/information-rad/$this->eventID", $this->get($this->translatorPage));
+    }
+
     public function testPeerReviewFinishesTheBook(): void
     {
         $this->draftChapter();

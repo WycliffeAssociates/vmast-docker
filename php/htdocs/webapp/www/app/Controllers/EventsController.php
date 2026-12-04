@@ -3086,7 +3086,7 @@ class EventsController extends Controller {
                             }
                         } else {
                             $this->eventModel->updateTranslator(["step" => EventSteps::NONE], ["trID" => $data["event"][0]->trID]);
-                            Url::redirect('events/translator-odb-sun/' . $data["event"][0]->eventID);
+                            Url::redirect('events/translator-rad/' . $data["event"][0]->eventID);
                         }
 
                         if (isset($_POST) && !empty($_POST)) {
