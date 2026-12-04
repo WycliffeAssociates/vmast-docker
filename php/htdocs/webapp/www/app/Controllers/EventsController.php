@@ -10664,7 +10664,19 @@ class EventsController extends Controller {
         $eventID = isset($_POST["eventID"]) && $_POST["eventID"] != "" ? (integer)$_POST["eventID"] : null;
         $chapter = isset($_POST["chapter"]) && $_POST["chapter"] != "" ? (integer)$_POST["chapter"] : null;
 
-        if ($eventID !== null && $chapter !== null) {
+        // Only members of the event may read its keywords
+        $memberID = Session::get("memberID");
+        $canRead = (bool)Session::get("isSuperAdmin");
+        if ($eventID !== null) {
+            foreach ($this->eventModel->getEventMemberInfo($eventID, $memberID) as $info) {
+                if (in_array($memberID, [$info->translator, $info->l2checker, $info->l3checker])) {
+                    $canRead = true;
+                    break;
+                }
+            }
+        }
+
+        if ($canRead && $chapter !== null) {
             $keywords = $this->translationModel->getKeywords([
                 "eventID" => $eventID,
                 "chapter" => $chapter

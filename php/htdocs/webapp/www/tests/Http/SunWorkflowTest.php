@@ -123,6 +123,13 @@ class SunWorkflowTest extends WorkflowTestCase
         $tom = $this->tom();
         $this->assertSame([[1 => ['memberID' => $this->carl, 'done' => 1]], [1 => ['memberID' => 0, 'done' => 0]]], [$tom->kwCheck, $tom->crCheck]);
 
+        // Members of the event read its keywords; other members do not
+        $keywords = ['eventID' => $this->eventID, 'chapter' => 1];
+        $this->assertSame('js', $this->json($this->as($this->mary)->post('/events/rpc/get_keywords', $keywords, true))['text'][0]['text']);
+        $outsider = $this->member();
+        $this->profile($outsider, ['en' => [5, 4]], ['complete' => 1]);
+        $this->assertSame(['success' => false], $this->json($this->as($outsider)->post('/events/rpc/get_keywords', $keywords, true)));
+
         // Mary takes the verse-by-verse check, then puts verse markers in the final review
         $this->assertRedirectedTo(ltrim($this->checkerPage, '/'),
             $this->as($this->mary)->get("/events/checker-sun/$this->eventID/$this->tom/content-review/1/apply"));
