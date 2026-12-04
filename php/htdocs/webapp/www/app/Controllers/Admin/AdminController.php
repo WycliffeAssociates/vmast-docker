@@ -329,8 +329,7 @@ class AdminController extends Controller {
 
         if(!$this->_member->isGlAdmin() && !$this->_member->isProjectAdmin()) {
             $response["error"] = __("not_enough_rights_error");
-            echo json_encode($response);
-            return;
+            return Response::json($response);
         }
 
         $_POST = Gump::xss_clean($_POST);
@@ -509,7 +508,7 @@ class AdminController extends Controller {
             $response["error"] = __('unknown_import_type_error');
         }
 
-        echo json_encode($response);
+        return Response::json($response);
     }
 
     public function repos_search($type, $q) {
@@ -683,8 +682,7 @@ class AdminController extends Controller {
 
         if(!$this->_member->isGlAdmin() && !$this->_member->isProjectAdmin()) {
             $response["error"] = "admin";
-            echo json_encode($response);
-            return;
+            return Response::json($response);
         }
 
         $_POST = Gump::xss_clean($_POST);
@@ -705,8 +703,7 @@ class AdminController extends Controller {
                 if (!$event->project->admins->contains($this->_member)
                     && !$event->project->gatewayLanguage->admins->contains($this->_member)) {
                     $response["error"] = "admin";
-                    echo json_encode($response);
-                    return;
+                    return Response::json($response);
                 }
 
                 $members = [];
@@ -741,7 +738,7 @@ class AdminController extends Controller {
             }
         }
 
-        echo json_encode($response);
+        return Response::json($response);
 
     }
 
@@ -778,7 +775,7 @@ class AdminController extends Controller {
             }
         }
 
-        echo json_encode($response);
+        return Response::json($response);
     }
 
 
@@ -820,7 +817,7 @@ class AdminController extends Controller {
             $response["error"] = __('wrong_parameters_error');
         }
 
-        echo json_encode($response);
+        return Response::json($response);
     }
 
     public function getProjectContributors() {
@@ -855,7 +852,7 @@ class AdminController extends Controller {
             $response["success"] = true;
         }
 
-        echo json_encode($response);
+        return Response::json($response);
     }
 
     public function createGatewayLanguage()
@@ -877,16 +874,15 @@ class AdminController extends Controller {
             if($gatewayLanguage)
             {
                 $error[] = __("gateway_language_exists_error");
-                echo json_encode(array("error" => Error::display($error)));
-                return;
+                return Response::json(array("error" => Error::display($error)));
             }
 
             $this->glRepo->create(["gwLang" => $gwLang]);
-            echo json_encode(array("success" => __("successfully_created")));
+            return Response::json(array("success" => __("successfully_created")));
         }
         else
         {
-            echo json_encode(array("error" => Error::display($error)));
+            return Response::json(array("error" => Error::display($error)));
         }
     }
 
@@ -922,7 +918,7 @@ class AdminController extends Controller {
             $response["error"] = __("gateway_language_not_exist");
         }
 
-        echo json_encode($response);
+        return Response::json($response);
     }
 
 
@@ -957,7 +953,7 @@ class AdminController extends Controller {
 
         $response["success"] = true;
 
-        echo json_encode($response);
+        return Response::json($response);
     }
 
     public function createProject()
@@ -1045,8 +1041,7 @@ class AdminController extends Controller {
                 if(!$gatewayLanguage)
                 {
                     $error[] = __("not_enough_rights_error");
-                    echo json_encode(array("error" => Error::display($error)));
-                    return;
+                    return Response::json(array("error" => Error::display($error)));
                 }
 
                 $projType = in_array($projectMode, ['tn','tq','tw',"obs","bc","bca"]) ? $projectMode : $projectType;
@@ -1071,8 +1066,7 @@ class AdminController extends Controller {
                 if($project)
                 {
                     $error[] = __("project_exists");
-                    echo json_encode(array("error" => Error::display($error)));
-                    return;
+                    return Response::json(array("error" => Error::display($error)));
                 }
 
                 $postdata = array(
@@ -1091,11 +1085,11 @@ class AdminController extends Controller {
                 $project = $this->projectRepo->create($postdata, $gatewayLanguage);
                 $project->admins()->sync($admins);
 
-                echo json_encode(array("success" => __("successfully_created")));
+                return Response::json(array("success" => __("successfully_created")));
             }
             else
             {
-                echo json_encode(array("error" => Error::display($error)));
+                return Response::json(array("error" => Error::display($error)));
             }
         }
         elseif($act == "edit")
@@ -1141,8 +1135,7 @@ class AdminController extends Controller {
                 if(!$gatewayLanguage->admins->contains($this->_member))
                 {
                     $error[] = __("not_enough_rights_error");
-                    echo json_encode(array("error" => Error::display($error)));
-                    return;
+                    return Response::json(array("error" => Error::display($error)));
                 }
 
                 $sourceTrPair = explode("|", $sourceTranslation);
@@ -1158,11 +1151,11 @@ class AdminController extends Controller {
 
                 $project->save();
                 $project->admins()->sync($admins);
-                echo json_encode(array("success" => __("successfully_updated")));
+                return Response::json(array("success" => __("successfully_updated")));
             }
             else
             {
-                echo json_encode(array("error" => Error::display($error)));
+                return Response::json(array("error" => Error::display($error)));
             }
         }
     }
@@ -1192,7 +1185,7 @@ class AdminController extends Controller {
 
                 $arr[] = $tmp;
             }
-            echo json_encode($arr);
+            return Response::json($arr);
         }
     }
 
@@ -1223,7 +1216,7 @@ class AdminController extends Controller {
             $response["error"] = __("choose_filter_option");
         }
 
-        echo json_encode($response);
+        return Response::json($response);
     }
 
     public function verifyMember()
@@ -1254,7 +1247,7 @@ class AdminController extends Controller {
         {
             $response["error"] = "wrong_parameters";
         }
-        echo json_encode($response);
+        return Response::json($response);
     }
 
     public function clearCache()
@@ -1263,8 +1256,7 @@ class AdminController extends Controller {
 
         if(!$this->_member->isGlAdmin() && !$this->_member->isProjectAdmin()) {
             $error[] = __("not_enough_rights_error");
-            echo json_encode(array("error" => Error::display($error)));
-            return;
+            return Response::json(array("error" => Error::display($error)));
         }
 
         $_POST = Gump::xss_clean($_POST);
@@ -1286,7 +1278,7 @@ class AdminController extends Controller {
         if($source)
             $response["success"] = true;
 
-        echo json_encode($response);
+        return Response::json($response);
     }
 
     public function blockMember()
@@ -1318,7 +1310,7 @@ class AdminController extends Controller {
 
                 $response["success"] = true;
                 $response["blocked"] = !$member[0]->blocked;
-                echo json_encode($response);
+                return Response::json($response);
             }
             else
             {
@@ -1329,7 +1321,7 @@ class AdminController extends Controller {
         else
         {
             $response["error"] = "wrong_parameters";
-            echo json_encode($response);
+            return Response::json($response);
         }
     }
 
@@ -1339,15 +1331,14 @@ class AdminController extends Controller {
             return Response::json([]);
         }
 
-        echo $this->languageRepo->all()->toJson();
+        return Response::json($this->languageRepo->all());
     }
 
     public function createEvent()
     {
         if(!$this->_member->isGlAdmin() && !$this->_member->isProjectAdmin()) {
             $error[] = __("not_enough_rights_error");
-            echo json_encode(array("error" => Error::display($error)));
-            return;
+            return Response::json(array("error" => Error::display($error)));
         }
 
         $_POST = Gump::xss_clean($_POST);
@@ -1383,8 +1374,7 @@ class AdminController extends Controller {
 
             if (!$this->adminsProject($project)) {
                 $error[] = __("not_enough_rights_error");
-                echo json_encode(array("error" => Error::display($error)));
-                return;
+                return Response::json(array("error" => Error::display($error)));
             }
 
             $postdata = [];
@@ -1395,8 +1385,7 @@ class AdminController extends Controller {
                     if(empty($admins))
                     {
                         $error[] = __('enter_admins');
-                        echo json_encode(array("error" => Error::display($error)));
-                        return;
+                        return Response::json(array("error" => Error::display($error)));
                     }
 
                     if($project->bookProject != "ulb" || $eventLevel != 1)
@@ -1404,8 +1393,7 @@ class AdminController extends Controller {
                         if($inputMode != InputMode::NORMAL)
                         {
                             $error[] = __('input_mode_not_allowed');
-                            echo json_encode(array("error" => Error::display($error)));
-                            return;
+                            return Response::json(array("error" => Error::display($error)));
                         }
                     }
 
@@ -1416,8 +1404,7 @@ class AdminController extends Controller {
                             if($event)
                             {
                                 $error[] = __("event_already_exists");
-                                echo json_encode(array("error" => Error::display($error)));
-                                return;
+                                return Response::json(array("error" => Error::display($error)));
                             }
                             break;
                         case 2:
@@ -1426,8 +1413,7 @@ class AdminController extends Controller {
                                 if(!$event || $event->state != EventStates::TRANSLATED)
                                 {
                                     $error[] = __("l2_l3_create_event_error");
-                                    echo json_encode(array("error" => Error::display($error)));
-                                    return;
+                                    return Response::json(array("error" => Error::display($error)));
                                 }
                             }
                             elseif (in_array($project->bookProject, ["tn","tq"]))
@@ -1435,8 +1421,7 @@ class AdminController extends Controller {
                                 if($event)
                                 {
                                     $error[] = __("event_already_exists");
-                                    echo json_encode(array("error" => Error::display($error)));
-                                    return;
+                                    return Response::json(array("error" => Error::display($error)));
                                 }
                             }
                             break;
@@ -1444,8 +1429,7 @@ class AdminController extends Controller {
                             if (in_array($project->bookProject, ["ulb","udb","sun"])) {
                                 if(!$event || $event->state != EventStates::L2_CHECKED) {
                                     $error[] = __("l2_l3_create_event_error");
-                                    echo json_encode(array("error" => Error::display($error)));
-                                    return;
+                                    return Response::json(array("error" => Error::display($error)));
                                 }
                             } elseif (in_array($project->bookProject, ["tn","tq"])) {
                                 // Check if related ulb event is complete (level 3 checked)
@@ -1466,8 +1450,7 @@ class AdminController extends Controller {
                                 if(!$event || $event->state != EventStates::TRANSLATED
                                     || !$ulbEvent || $ulbEvent->state != EventStates::COMPLETE) {
                                     $error[] = __("l2_l3_create_event_error");
-                                    echo json_encode(array("error" => Error::display($error)));
-                                    return;
+                                    return Response::json(array("error" => Error::display($error)));
                                 }
                             }
                             break;
@@ -1480,22 +1463,19 @@ class AdminController extends Controller {
                         $odb = $this->resourcesRepo->getOtherResource($project->sourceLangID, "odb", $bookInfo->code);
                         if(empty($odb)) {
                             $error[] = __("no_source_error");
-                            echo json_encode(array("error" => Error::display($error)));
-                            return;
+                            return Response::json(array("error" => Error::display($error)));
                         }
                     } elseif ($bookInfo->category == "rad") {
                         $radio = $this->resourcesRepo->getOtherResource($project->sourceLangID, "rad", $bookInfo->code);
                         if(empty($radio)) {
                             $error[] = __("no_source_error");
-                            echo json_encode(array("error" => Error::display($error)));
-                            return;
+                            return Response::json(array("error" => Error::display($error)));
                         }
                     } elseif ($bookInfo->category == "obs") {
                         $obs = $this->resourcesRepo->getObs($project->sourceLangID);
                         if(!$obs || $obs->isEmpty()) {
                             $error[] = __("no_source_error");
-                            echo json_encode(array("error" => Error::display($error)));
-                            return;
+                            return Response::json(array("error" => Error::display($error)));
                         }
                     } else {
                         // Book source
@@ -1511,8 +1491,7 @@ class AdminController extends Controller {
 
                             if(empty($usfm)) {
                                 $error[] = __("no_source_error");
-                                echo json_encode(array("error" => Error::display($error)));
-                                return;
+                                return Response::json(array("error" => Error::display($error)));
                             }
                         }
                     }
@@ -1526,8 +1505,7 @@ class AdminController extends Controller {
                             if($project->bookProject == "tn") {
                                 //$event->state = EventStates::L3_RECRUIT;
                                 $error[] = __("Review feature is temporary disabled");
-                                echo json_encode(array("error" => Error::display($error)));
-                                return;
+                                return Response::json(array("error" => Error::display($error)));
                             } else {
                                 $event->state = EventStates::L2_RECRUIT;
                                 $event->revisionMode = $revisionMode;
@@ -1544,46 +1522,41 @@ class AdminController extends Controller {
                     }
                     $event->admins()->sync($admins);
 
-                    echo json_encode(array("success" => __("successfully_created")));
-                    break;
+                    return Response::json(array("success" => __("successfully_created")));
 
                 case "edit":
                     if(!$event)
                     {
                         $error[] = __("event_not_exists_error");
-                        echo json_encode(array("error" => Error::display($error)));
-                        return;
+                        return Response::json(array("error" => Error::display($error)));
                     }
 
                     if(empty($admins))
                     {
                         $error[] = __('enter_admins');
-                        echo json_encode(array("error" => Error::display($error)));
-                        return;
+                        return Response::json(array("error" => Error::display($error)));
                     }
 
                     $event->admins()->sync($admins);
-                    echo json_encode(array("success" => __("successfully_updated")));
-                    break;
+                    return Response::json(array("success" => __("successfully_updated")));
 
                 case "delete":
                     if(!$event)
                     {
                         $error[] = __("event_not_exists_error");
-                        echo json_encode(array("error" => Error::display($error)));
-                        return;
+                        return Response::json(array("error" => Error::display($error)));
                     }
 
                     $event->admins()->detach();
                     $event->delete();
-                    echo json_encode(array("success" => __("successfully_deleted")));
+                    return Response::json(array("success" => __("successfully_deleted")));
 
                     break;
             }
         }
         else
         {
-            echo json_encode(array("error" => Error::display($error)));
+            return Response::json(array("error" => Error::display($error)));
         }
     }
 
@@ -1592,8 +1565,7 @@ class AdminController extends Controller {
     {
         if(!$this->_member->isGlAdmin() && !$this->_member->isProjectAdmin()) {
             $error[] = __("not_enough_rights_error");
-            echo json_encode(array("error" => Error::display($error)));
-            return;
+            return Response::json(array("error" => Error::display($error)));
         }
 
         $_POST = Gump::xss_clean($_POST);
@@ -1621,8 +1593,7 @@ class AdminController extends Controller {
 
             if (!$this->adminsProject($project)) {
                 $error[] = __("not_enough_rights_error");
-                echo json_encode(array("error" => Error::display($error)));
-                return;
+                return Response::json(array("error" => Error::display($error)));
             }
 
             $postdata = [];
@@ -1633,8 +1604,7 @@ class AdminController extends Controller {
                     if(empty($admins))
                     {
                         $error[] = __('enter_admins');
-                        echo json_encode(array("error" => Error::display($error)));
-                        return;
+                        return Response::json(array("error" => Error::display($error)));
                     }
 
                     switch ($eventLevel) {
@@ -1642,16 +1612,14 @@ class AdminController extends Controller {
                             if($event)
                             {
                                 $error[] = __("event_already_exists");
-                                echo json_encode(array("error" => Error::display($error)));
-                                return;
+                                return Response::json(array("error" => Error::display($error)));
                             }
                             break;
                         case 3:
                             if(!$event || $event->state != EventStates::TRANSLATED)
                             {
                                 $error[] = __("l2_l3_create_event_error");
-                                echo json_encode(array("error" => Error::display($error)));
-                                return;
+                                return Response::json(array("error" => Error::display($error)));
                             }
                             break;
                     }
@@ -1680,46 +1648,41 @@ class AdminController extends Controller {
                     }
                     $event->admins()->sync($admins);
 
-                    echo json_encode(array("success" => __("successfully_created")));
-                    break;
+                    return Response::json(array("success" => __("successfully_created")));
 
                 case "edit":
                     if(!$event)
                     {
                         $error[] = __("event_not_exists_error");
-                        echo json_encode(array("error" => Error::display($error)));
-                        return;
+                        return Response::json(array("error" => Error::display($error)));
                     }
 
                     if(empty($admins))
                     {
                         $error[] = __('enter_admins');
-                        echo json_encode(array("error" => Error::display($error)));
-                        return;
+                        return Response::json(array("error" => Error::display($error)));
                     }
 
                     $event->admins()->sync($admins);
-                    echo json_encode(array("success" => __("successfully_updated")));
-                    break;
+                    return Response::json(array("success" => __("successfully_updated")));
 
                 case "delete":
                     if(!$event)
                     {
                         $error[] = __("event_not_exists_error");
-                        echo json_encode(array("error" => Error::display($error)));
-                        return;
+                        return Response::json(array("error" => Error::display($error)));
                     }
 
                     $event->admins()->detach();
                     $event->delete();
-                    echo json_encode(array("success" => __("successfully_deleted")));
+                    return Response::json(array("success" => __("successfully_deleted")));
 
                     break;
             }
         }
         else
         {
-            echo json_encode(array("error" => Error::display($error)));
+            return Response::json(array("error" => Error::display($error)));
         }
     }
 
@@ -2502,7 +2465,7 @@ class AdminController extends Controller {
         $this->preferencesRepo->setLangNamesUrl($url);
 
         $result["success"] = true;
-        echo json_encode($result);
+        return Response::json($result);
     }
 
     public function updateCatalog() {
@@ -2524,7 +2487,7 @@ class AdminController extends Controller {
         //$this->preferencesRepo->setCatalogUrl($url);
 
         $result["success"] = true;
-        echo json_encode($result);
+        return Response::json($result);
     }
 
     public function clearAllCache()
@@ -2540,7 +2503,7 @@ class AdminController extends Controller {
         $this->_apiModel->clearAllCache();
         $result["success"] = true;
 
-        echo json_encode($result);
+        return Response::json($result);
     }
 
     public function createMultipleUsers()
@@ -2589,7 +2552,7 @@ class AdminController extends Controller {
         $result["success"] = true;
         $result["msg"] = $res;
 
-        echo json_encode($result);
+        return Response::json($result);
     }
 
 
@@ -2613,7 +2576,7 @@ class AdminController extends Controller {
             }
         }
 
-        echo json_encode($result);
+        return Response::json($result);
     }
 
 
@@ -2664,7 +2627,7 @@ class AdminController extends Controller {
             }
         }
 
-        echo json_encode($result);
+        return Response::json($result);
     }
 
 
@@ -3005,7 +2968,7 @@ class AdminController extends Controller {
             }
         }
 
-        echo json_encode($result);
+        return Response::json($result);
     }
 
 
@@ -3029,7 +2992,7 @@ class AdminController extends Controller {
             }
         }
 
-        echo json_encode($result);
+        return Response::json($result);
     }
 
 
@@ -3073,7 +3036,7 @@ class AdminController extends Controller {
             $result["error"] = __("wrong_parameters");
         }
 
-        echo json_encode($result);
+        return Response::json($result);
     }
 
 
@@ -3113,7 +3076,7 @@ class AdminController extends Controller {
 
         $result["success"] = true;
 
-        echo json_encode($result);
+        return Response::json($result);
 
     }
 
@@ -3175,7 +3138,7 @@ class AdminController extends Controller {
             $result["error"] = __("wrong_parameters");
         }
 
-        echo json_encode($result);
+        return Response::json($result);
     }
 
 
