@@ -5926,7 +5926,7 @@ class EventsController extends Controller {
                                         $chapters[$chapter["chapter"]] = $tmp;
                                     }
 
-                                    $chapters[$data["event"][0]->currentChapter]["done"] = true;
+                                    $chapters[$data["event"][0]->currentChapter]["checked"] = true;
 
                                     // Check if whole book is finished
                                     if ($this->checkBookFinished($chapters, $data["event"][0]->chaptersNum, true)) {
@@ -6103,8 +6103,8 @@ class EventsController extends Controller {
                                 "eventID" => $data["event"][0]->eventID,
                                 "chapter" => $data["event"][0]->currentChapter]);
 
-                            // Check if whole scripture is finished
-                            if ($this->checkBookFinished($chapters, $data["event"][0]->chaptersNum + 1, true)) {
+                            // Check if whole book is finished (radio has no introduction chapter)
+                            if ($this->checkBookFinished($chapters, $data["event"][0]->chaptersNum, true)) {
                                 $this->eventModel->updateEvent([
                                     "state" => EventStates::TRANSLATED,
                                     "dateTo" => date("Y-m-d H:i:s", time())],
@@ -6717,8 +6717,8 @@ class EventsController extends Controller {
                                             "eventID" => $event->eventID,
                                             "chapter" => $event->currentChapter]);
 
-                                        // Check if whole scripture is finished
-                                        if ($this->checkBookFinished($chapters, $event->chaptersNum, true)) {
+                                        // Check if the whole book is finished: its chapters and the introduction (chapter 0)
+                                        if ($this->checkBookFinished($chapters, $event->chaptersNum + 1, true)) {
                                             $this->eventModel->updateEvent([
                                                 "state" => EventStates::TRANSLATED,
                                                 "dateTo" => date("Y-m-d H:i:s", time())],
@@ -7620,10 +7620,10 @@ class EventsController extends Controller {
 
                                     // Check if the whole book was checked and set its state to L2_CHECKED
                                     $chapters = [];
-                                    $events = $this->eventModel->getMembersForRevisionEvent($data["event"][0]->eventID);
+                                    $eventCheckers = $this->eventModel->getMembersForRevisionEvent($data["event"][0]->eventID);
 
-                                    foreach ($events as $event) {
-                                        $cr = $event["crCheck"] ? (array)json_decode($event["crCheck"], true) : [];
+                                    foreach ($eventCheckers as $checker) {
+                                        $cr = $checker["crCheck"] ? (array)json_decode($checker["crCheck"], true) : [];
                                         if (!empty($cr)) {
                                             $chapters += $cr;
                                         }
@@ -7632,7 +7632,8 @@ class EventsController extends Controller {
                                     if (sizeof($chapters) == $data["event"][0]->chaptersNum) {
                                         $allDone = true;
                                         foreach ($chapters as $chapter) {
-                                            if ($chapter["done"] == 0) {
+                                            // 1 means approved by the peer, 2 finished by the reviser
+                                            if ($chapter["done"] != 2) {
                                                 $allDone = false;
                                                 break;
                                             }

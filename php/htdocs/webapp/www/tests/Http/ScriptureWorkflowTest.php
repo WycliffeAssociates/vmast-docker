@@ -12,51 +12,16 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  */
 #[RunTestsInSeparateProcesses]
 #[PreserveGlobalState(false)]
-class ScriptureWorkflowTest extends HttpTestCase
+class ScriptureWorkflowTest extends WorkflowTestCase
 {
-    private int $eventID;
-    private int $tom;
-    private int $carl;
-    private int $mary;
-    private int $trID;
-
     protected function setUp(): void
     {
         parent::setUp();
-        $this->language('en', 'English');
-        $this->language('id', 'Indonesian');
         $this->book('jud', 'Jude', 1, 65);
         $this->app['cache']->put('en_ulb_jud', json_encode(['h' => 'Jude', 1 => [
             'text' => [1 => 'Verse one.', 2 => 'Verse two.', 3 => 'Verse three.', 4 => 'Verse four.'], 'totalVerses' => 4,
         ]]), 60);
-
-        $this->eventID = $this->event($this->project(['targetLang' => 'id']), ['bookCode' => 'jud']);
-        foreach (['tom' => 'Tom', 'carl' => 'Carl', 'mary' => 'Mary'] as $who => $name) {
-            $this->$who = $this->member(['firstName' => $name, 'lastName' => 'Smith']);
-            $this->profile($this->$who, ['en' => [5, 4]], ['complete' => 1]);
-            $trID = $this->translator($this->$who, $this->eventID, ['step' => $who === 'tom' ? 'pray' : 'none']);
-            if ($who === 'tom') {
-                $this->trID = $trID;
-                $this->chapter($trID, 1);
-            }
-        }
-    }
-
-    private function as(int $memberID): static
-    {
-        $_SESSION = [];
-        $this->loginAs($memberID);
-        return $this;
-    }
-
-    /** Tom's translator row, with the check columns decoded. */
-    private function tom(): object
-    {
-        $row = self::db()->table('translators')->where('trID', $this->trID)->first();
-        foreach (['verbCheck', 'peerCheck', 'kwCheck', 'crCheck', 'otherCheck'] as $check) {
-            $row->$check = $row->$check ? json_decode($row->$check, true) : [];
-        }
-        return $row;
+        $this->startEvent('ulb', 'jud');
     }
 
     /** Tom confirms the current step of his page. */
@@ -87,17 +52,6 @@ class ScriptureWorkflowTest extends HttpTestCase
         $this->confirm([], "/$chapter");
         $titles = $chapter == 1 ? ['Yudas', 'Pasal 1'] : ["Pasal $chapter"];
         $this->confirm(['chunks' => [...$titles, '|1|Ayat satu. |2|Ayat dua.', '|3|Ayat tiga. |4|Ayat empat.']], "/$chapter");
-    }
-
-    private function eventState(): string
-    {
-        return self::db()->table('events')->where('eventID', $this->eventID)->pluck('state');
-    }
-
-    private function translations(): array
-    {
-        return array_map(fn($t) => json_decode($t->translatedVerses, true)['translator'],
-            self::db()->table('translations')->where('eventID', $this->eventID)->orderBy('chunk')->get());
     }
 
     /** Takes Tom from "pray" to a finished self-check of his next chapter, in chunks [1,2] and [3,4]. */
@@ -153,7 +107,7 @@ class ScriptureWorkflowTest extends HttpTestCase
         $this->confirm(['chunks_array' => '[[1,2],[3,4]]']);
         $this->assertSame('read-chunk', $this->tom()->step);
         // Chapter 1 also gets a chunk for the book title and one for the chapter title
-        $this->assertSame('[[0],[0],[1,2],[3,4]]', self::db()->table('chapters')->where('eventID', $this->eventID)->pluck('chunks'));
+        $this->assertSame('[[0],[0],[1,2],[3,4]]', $this->chapterRow()->chunks);
     }
 
     public function testBlindDraftGoesChunkByChunkToSelfCheck(): void
@@ -186,8 +140,8 @@ class ScriptureWorkflowTest extends HttpTestCase
         $tom = $this->tom();
         $this->assertSame(['none', 0], [$tom->step, (int)$tom->currentChapter]);
         $this->assertSame([1 => ['memberID' => 0, 'done' => 0]], $tom->peerCheck);
-        $this->assertSame(1, (int)self::db()->table('chapters')->where('eventID', $this->eventID)->pluck('done'));
-        $this->assertSame('translating', self::db()->table('events')->where('eventID', $this->eventID)->pluck('state'));
+        $this->assertSame(1, (int)$this->chapterRow()->done);
+        $this->assertSame('translating', $this->eventState());
     }
 
     // --- Checks
@@ -226,12 +180,9 @@ class ScriptureWorkflowTest extends HttpTestCase
             array_column($this->translations(), 'verses'));
         $tom = $this->tom();
         $this->assertSame(['none', [1 => ['memberID' => 0, 'done' => 1]]], [$tom->step, $tom->otherCheck]);
-        $this->assertSame('translated', self::db()->table('events')->where('eventID', $this->eventID)->pluck('state'));
+        $this->assertSame('translated', $this->eventState());
 
-        // The information page now shows the book as complete
-        $this->eventAdmin($this->mary, $this->eventID);
-        $info = $this->json($this->as($this->mary)->get("/events/information/$this->eventID", true));
-        $this->assertEqualsWithDelta(100, $info['progress'], 0.01);
+        $this->assertEqualsWithDelta(100, $this->progress('information'), 0.01);
     }
 
     public function testCheckersMustBeInTheEventAndCannotCheckTheirOwnChapter(): void
@@ -261,12 +212,7 @@ class ScriptureWorkflowTest extends HttpTestCase
         $this->book('tit', 'Titus', 2, 57);
         $chapter = ['text' => [1 => 'Verse one.', 2 => 'Verse two.', 3 => 'Verse three.', 4 => 'Verse four.'], 'totalVerses' => 4];
         $this->app['cache']->put('en_ulb_tit', json_encode(['h' => 'Titus', 1 => $chapter, 2 => $chapter]), 60);
-        $this->eventID = $this->event($this->project(['targetLang' => 'id', 'bookProject' => 'udb']), ['bookCode' => 'tit']);
-        $this->trID = $this->translator($this->tom, $this->eventID, ['step' => 'pray']);
-        $this->translator($this->carl, $this->eventID, ['step' => 'none']);
-        $this->translator($this->mary, $this->eventID, ['step' => 'none']);
-        $this->chapter($this->trID, 1);
-        $this->chapter($this->trID, 2);
+        $this->startEvent('udb', 'tit', [1, 2]);
 
         $this->draftChapter(1);
         $this->assertSame('pray', $this->tom()->step, 'Tom goes on to his next chapter');
@@ -299,7 +245,7 @@ class ScriptureWorkflowTest extends HttpTestCase
 
         $this->confirm();
         $this->assertSame('self-check', $this->tom()->step);
-        $this->assertSame('[[0],[0],[1],[2],[3],[4]]', self::db()->table('chapters')->where('eventID', $this->eventID)->pluck('chunks'));
+        $this->assertSame('[[0],[0],[1],[2],[3],[4]]', $this->chapterRow()->chunks);
         $this->assertSame([[0 => 'Jude'], [0 => 'Chapter 1'], [1 => 'Ayat satu.'], [2 => 'Ayat dua.'], [3 => 'Ayat tiga.'], [4 => 'Ayat empat.']],
             array_column($this->translations(), 'verses'));
         $this->assertStatus(200, $this->get("/events/translator/$this->eventID"));
