@@ -1519,16 +1519,6 @@ class EventsModel extends Model
         return $filtered;
     }
 
-    public function getMembersForProject($projectTypes)
-    {
-        return $this->db->table("translators")
-            ->leftJoin("events", "events.eventID", "=", "translators.eventID")
-            ->leftJoin("projects", "projects.projectID", "=", "events.projectID")
-            ->whereIn("projects.bookProject", $projectTypes)
-            ->orderBy("events.eventID")
-            ->get();
-    }
-
     public function getMembersForRevisionEvent($eventID)
     {
         $this->db->setFetchMode(PDO::FETCH_ASSOC);
@@ -2049,34 +2039,6 @@ class EventsModel extends Model
         return $builder->select("languages.langID", "languages.langName", "languages.angName", "gateway_languages.glID")
             ->leftJoin("gateway_languages", "languages.langID", "=", "gateway_languages.gwLang")
             ->orderBy("languages.langID")->get();
-    }
-
-    public function getAdminLanguages($memberID = null)
-    {
-        $builder = $this->db->table("events")
-            ->select("events.eventID", "events.admins", "events.admins_l2", "events.admins_l3",
-                "projects.gwLang", "projects.targetLang")
-            ->leftJoin("projects", "events.projectID", "=", "projects.projectID");
-
-        if ($memberID != null) {
-            $builder->where("events.admins", "LIKE", "%\"$memberID\"%")
-                ->orWhere("events.admins_l2", "LIKE", "%\"$memberID\"%")
-                ->orWhere("events.admins_l3", "LIKE", "%\"$memberID\"%");
-        }
-
-        return $builder->get();
-    }
-
-    public function getSuperadminLanguages($memberID = null)
-    {
-        $builder = $this->db->table("gateway_languages")
-            ->select("glID", "gwLang", "admins");
-
-        if ($memberID != null) {
-            $builder->where("admins", "LIKE", "%\"$memberID\"%");
-        }
-
-        return $builder->get();
     }
 
     public function getBooksOfTranslators()

@@ -56,20 +56,4 @@ class NewsModel extends Model
             ->where($where)
             ->delete();
     }
-
-    public function updateNews($data, $where)
-    {
-        $where["type"] = "news";
-        return $this->db->table("news")
-            ->where($where)
-            ->update($data);
-    }
-
-    public function updateFaqs($data, $where)
-    {
-        $where["type"] = "faq";
-        return $this->db->table("news")
-            ->where($where)
-            ->update($data);
-    }
 }

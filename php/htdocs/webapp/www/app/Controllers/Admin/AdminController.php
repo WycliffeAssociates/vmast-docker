@@ -2,7 +2,6 @@
 namespace App\Controllers\Admin;
 
 use App\Core\Controller;
-use App\Data\Resource\ResourceChunkType;
 use App\Domain\EventContributors;
 use App\Domain\ProjectContributors;
 use App\Models\ApiModel;
@@ -156,10 +155,14 @@ class AdminController extends Controller {
         $data['menu'] = 1;
         $gatewayLanguage = $this->glRepo->get($glID);
 
+        if (!$gatewayLanguage) {
+            Url::redirect("/admin");
+        }
+
         $isGlAdmin = $gatewayLanguage->admins->contains($this->_member);
         $hasGlProjects = !$gatewayLanguage->projects->intersect($this->_member->adminProjects)->isEmpty();
 
-        if (!$gatewayLanguage || (!$hasGlProjects && !$isGlAdmin)) {
+        if (!$hasGlProjects && !$isGlAdmin) {
             Url::redirect("/admin");
         }
 
@@ -325,8 +328,7 @@ class AdminController extends Controller {
 
         if(!$this->_member->isGlAdmin() && !$this->_member->isProjectAdmin()) {
             $response["error"] = __("not_enough_rights_error");
-            echo json_encode($response);
-            return;
+            return Response::json($response);
         }
 
         $_POST = Gump::xss_clean($_POST);
@@ -341,6 +343,13 @@ class AdminController extends Controller {
         $bookProject = isset($_POST['bookProject']) && $_POST['bookProject'] != "" ? $_POST['bookProject'] : null;
         $importLevel = isset($_POST['importLevel']) && $_POST['importLevel'] != "" ? (integer)$_POST['importLevel'] : 1;
         $importProject = isset($_POST['importProject']) && $_POST['importProject'] != "" ? $_POST['importProject'] : null;
+
+        // Only into the admin's own project, and only into an event of that project
+        $event = $this->eventRepo->get($eventID);
+        if(!$this->adminsProject($this->projectRepo->get($projectID)) || ($event && $event->projectID != $projectID)) {
+            $response["error"] = __("not_enough_rights_error");
+            return Response::json($response);
+        }
 
         if($import !== null && $bookCode != null && $bookProject != null && $importProject != null) {
             switch ($type) {
@@ -498,7 +507,7 @@ class AdminController extends Controller {
             $response["error"] = __('unknown_import_type_error');
         }
 
-        echo json_encode($response);
+        return Response::json($response);
     }
 
     public function repos_search($type, $q) {
@@ -672,8 +681,7 @@ class AdminController extends Controller {
 
         if(!$this->_member->isGlAdmin() && !$this->_member->isProjectAdmin()) {
             $response["error"] = "admin";
-            echo json_encode($response);
-            return;
+            return Response::json($response);
         }
 
         $_POST = Gump::xss_clean($_POST);
@@ -694,8 +702,7 @@ class AdminController extends Controller {
                 if (!$event->project->admins->contains($this->_member)
                     && !$event->project->gatewayLanguage->admins->contains($this->_member)) {
                     $response["error"] = "admin";
-                    echo json_encode($response);
-                    return;
+                    return Response::json($response);
                 }
 
                 $members = [];
@@ -730,7 +737,7 @@ class AdminController extends Controller {
             }
         }
 
-        echo json_encode($response);
+        return Response::json($response);
 
     }
 
@@ -754,10 +761,10 @@ class AdminController extends Controller {
         if(!isset($response["error"]))
         {
             $project = $this->projectRepo->get($projectID);
-            $project->load("admins");
 
             if($project && $project->gatewayLanguage->admins->contains($this->_member))
             {
+                $project->load("admins");
                 $response["success"] = true;
                 $response["project"] = $project;
             }
@@ -767,7 +774,7 @@ class AdminController extends Controller {
             }
         }
 
-        echo json_encode($response);
+        return Response::json($response);
     }
 
 
@@ -809,7 +816,7 @@ class AdminController extends Controller {
             $response["error"] = __('wrong_parameters_error');
         }
 
-        echo json_encode($response);
+        return Response::json($response);
     }
 
     public function getProjectContributors() {
@@ -844,7 +851,7 @@ class AdminController extends Controller {
             $response["success"] = true;
         }
 
-        echo json_encode($response);
+        return Response::json($response);
     }
 
     public function createGatewayLanguage()
@@ -866,16 +873,15 @@ class AdminController extends Controller {
             if($gatewayLanguage)
             {
                 $error[] = __("gateway_language_exists_error");
-                echo json_encode(array("error" => Error::display($error)));
-                return;
+                return Response::json(array("error" => Error::display($error)));
             }
 
             $this->glRepo->create(["gwLang" => $gwLang]);
-            echo json_encode(array("success" => __("successfully_created")));
+            return Response::json(array("success" => __("successfully_created")));
         }
         else
         {
-            echo json_encode(array("error" => Error::display($error)));
+            return Response::json(array("error" => Error::display($error)));
         }
     }
 
@@ -911,7 +917,7 @@ class AdminController extends Controller {
             $response["error"] = __("gateway_language_not_exist");
         }
 
-        echo json_encode($response);
+        return Response::json($response);
     }
 
 
@@ -931,6 +937,12 @@ class AdminController extends Controller {
 
         $gatewayLanguage = $this->glRepo->where("glID", $glID)->first();
 
+        if(!$gatewayLanguage)
+        {
+            $response["error"] = __("gateway_language_not_exist");
+            return Response::json($response);
+        }
+
         $glAdmins = array_filter($glAdmins, function($elm) {
             return is_numeric($elm);
         });
@@ -940,7 +952,7 @@ class AdminController extends Controller {
 
         $response["success"] = true;
 
-        echo json_encode($response);
+        return Response::json($response);
     }
 
     public function createProject()
@@ -1028,8 +1040,7 @@ class AdminController extends Controller {
                 if(!$gatewayLanguage)
                 {
                     $error[] = __("not_enough_rights_error");
-                    echo json_encode(array("error" => Error::display($error)));
-                    return;
+                    return Response::json(array("error" => Error::display($error)));
                 }
 
                 $projType = in_array($projectMode, ['tn','tq','tw',"obs","bc","bca"]) ? $projectMode : $projectType;
@@ -1054,8 +1065,7 @@ class AdminController extends Controller {
                 if($project)
                 {
                     $error[] = __("project_exists");
-                    echo json_encode(array("error" => Error::display($error)));
-                    return;
+                    return Response::json(array("error" => Error::display($error)));
                 }
 
                 $postdata = array(
@@ -1074,11 +1084,11 @@ class AdminController extends Controller {
                 $project = $this->projectRepo->create($postdata, $gatewayLanguage);
                 $project->admins()->sync($admins);
 
-                echo json_encode(array("success" => __("successfully_created")));
+                return Response::json(array("success" => __("successfully_created")));
             }
             else
             {
-                echo json_encode(array("error" => Error::display($error)));
+                return Response::json(array("error" => Error::display($error)));
             }
         }
         elseif($act == "edit")
@@ -1124,8 +1134,7 @@ class AdminController extends Controller {
                 if(!$gatewayLanguage->admins->contains($this->_member))
                 {
                     $error[] = __("not_enough_rights_error");
-                    echo json_encode(array("error" => Error::display($error)));
-                    return;
+                    return Response::json(array("error" => Error::display($error)));
                 }
 
                 $sourceTrPair = explode("|", $sourceTranslation);
@@ -1141,11 +1150,11 @@ class AdminController extends Controller {
 
                 $project->save();
                 $project->admins()->sync($admins);
-                echo json_encode(array("success" => __("successfully_updated")));
+                return Response::json(array("success" => __("successfully_updated")));
             }
             else
             {
-                echo json_encode(array("error" => Error::display($error)));
+                return Response::json(array("error" => Error::display($error)));
             }
         }
     }
@@ -1175,7 +1184,7 @@ class AdminController extends Controller {
 
                 $arr[] = $tmp;
             }
-            echo json_encode($arr);
+            return Response::json($arr);
         }
     }
 
@@ -1206,7 +1215,7 @@ class AdminController extends Controller {
             $response["error"] = __("choose_filter_option");
         }
 
-        echo json_encode($response);
+        return Response::json($response);
     }
 
     public function verifyMember()
@@ -1237,7 +1246,7 @@ class AdminController extends Controller {
         {
             $response["error"] = "wrong_parameters";
         }
-        echo json_encode($response);
+        return Response::json($response);
     }
 
     public function clearCache()
@@ -1246,8 +1255,7 @@ class AdminController extends Controller {
 
         if(!$this->_member->isGlAdmin() && !$this->_member->isProjectAdmin()) {
             $error[] = __("not_enough_rights_error");
-            echo json_encode(array("error" => Error::display($error)));
-            return;
+            return Response::json(array("error" => Error::display($error)));
         }
 
         $_POST = Gump::xss_clean($_POST);
@@ -1269,7 +1277,7 @@ class AdminController extends Controller {
         if($source)
             $response["success"] = true;
 
-        echo json_encode($response);
+        return Response::json($response);
     }
 
     public function blockMember()
@@ -1301,7 +1309,7 @@ class AdminController extends Controller {
 
                 $response["success"] = true;
                 $response["blocked"] = !$member[0]->blocked;
-                echo json_encode($response);
+                return Response::json($response);
             }
             else
             {
@@ -1312,25 +1320,24 @@ class AdminController extends Controller {
         else
         {
             $response["error"] = "wrong_parameters";
-            echo json_encode($response);
+            return Response::json($response);
         }
     }
 
     public function getAllLanguages()
     {
         if(!$this->_member->isGlAdmin() && !$this->_member->isProjectAdmin()) {
-            echo json_encode([]);
+            return Response::json([]);
         }
 
-        echo $this->languageRepo->all()->toJson();
+        return Response::json($this->languageRepo->all());
     }
 
     public function createEvent()
     {
         if(!$this->_member->isGlAdmin() && !$this->_member->isProjectAdmin()) {
             $error[] = __("not_enough_rights_error");
-            echo json_encode(array("error" => Error::display($error)));
-            return;
+            return Response::json(array("error" => Error::display($error)));
         }
 
         $_POST = Gump::xss_clean($_POST);
@@ -1366,8 +1373,7 @@ class AdminController extends Controller {
 
             if (!$this->adminsProject($project)) {
                 $error[] = __("not_enough_rights_error");
-                echo json_encode(array("error" => Error::display($error)));
-                return;
+                return Response::json(array("error" => Error::display($error)));
             }
 
             $postdata = [];
@@ -1378,8 +1384,7 @@ class AdminController extends Controller {
                     if(empty($admins))
                     {
                         $error[] = __('enter_admins');
-                        echo json_encode(array("error" => Error::display($error)));
-                        return;
+                        return Response::json(array("error" => Error::display($error)));
                     }
 
                     if($project->bookProject != "ulb" || $eventLevel != 1)
@@ -1387,8 +1392,7 @@ class AdminController extends Controller {
                         if($inputMode != InputMode::NORMAL)
                         {
                             $error[] = __('input_mode_not_allowed');
-                            echo json_encode(array("error" => Error::display($error)));
-                            return;
+                            return Response::json(array("error" => Error::display($error)));
                         }
                     }
 
@@ -1399,8 +1403,7 @@ class AdminController extends Controller {
                             if($event)
                             {
                                 $error[] = __("event_already_exists");
-                                echo json_encode(array("error" => Error::display($error)));
-                                return;
+                                return Response::json(array("error" => Error::display($error)));
                             }
                             break;
                         case 2:
@@ -1409,8 +1412,7 @@ class AdminController extends Controller {
                                 if(!$event || $event->state != EventStates::TRANSLATED)
                                 {
                                     $error[] = __("l2_l3_create_event_error");
-                                    echo json_encode(array("error" => Error::display($error)));
-                                    return;
+                                    return Response::json(array("error" => Error::display($error)));
                                 }
                             }
                             elseif (in_array($project->bookProject, ["tn","tq"]))
@@ -1418,8 +1420,7 @@ class AdminController extends Controller {
                                 if($event)
                                 {
                                     $error[] = __("event_already_exists");
-                                    echo json_encode(array("error" => Error::display($error)));
-                                    return;
+                                    return Response::json(array("error" => Error::display($error)));
                                 }
                             }
                             break;
@@ -1427,8 +1428,7 @@ class AdminController extends Controller {
                             if (in_array($project->bookProject, ["ulb","udb","sun"])) {
                                 if(!$event || $event->state != EventStates::L2_CHECKED) {
                                     $error[] = __("l2_l3_create_event_error");
-                                    echo json_encode(array("error" => Error::display($error)));
-                                    return;
+                                    return Response::json(array("error" => Error::display($error)));
                                 }
                             } elseif (in_array($project->bookProject, ["tn","tq"])) {
                                 // Check if related ulb event is complete (level 3 checked)
@@ -1449,8 +1449,7 @@ class AdminController extends Controller {
                                 if(!$event || $event->state != EventStates::TRANSLATED
                                     || !$ulbEvent || $ulbEvent->state != EventStates::COMPLETE) {
                                     $error[] = __("l2_l3_create_event_error");
-                                    echo json_encode(array("error" => Error::display($error)));
-                                    return;
+                                    return Response::json(array("error" => Error::display($error)));
                                 }
                             }
                             break;
@@ -1463,22 +1462,19 @@ class AdminController extends Controller {
                         $odb = $this->resourcesRepo->getOtherResource($project->sourceLangID, "odb", $bookInfo->code);
                         if(empty($odb)) {
                             $error[] = __("no_source_error");
-                            echo json_encode(array("error" => Error::display($error)));
-                            return;
+                            return Response::json(array("error" => Error::display($error)));
                         }
                     } elseif ($bookInfo->category == "rad") {
                         $radio = $this->resourcesRepo->getOtherResource($project->sourceLangID, "rad", $bookInfo->code);
                         if(empty($radio)) {
                             $error[] = __("no_source_error");
-                            echo json_encode(array("error" => Error::display($error)));
-                            return;
+                            return Response::json(array("error" => Error::display($error)));
                         }
                     } elseif ($bookInfo->category == "obs") {
                         $obs = $this->resourcesRepo->getObs($project->sourceLangID);
                         if(!$obs || $obs->isEmpty()) {
                             $error[] = __("no_source_error");
-                            echo json_encode(array("error" => Error::display($error)));
-                            return;
+                            return Response::json(array("error" => Error::display($error)));
                         }
                     } else {
                         // Book source
@@ -1494,8 +1490,7 @@ class AdminController extends Controller {
 
                             if(empty($usfm)) {
                                 $error[] = __("no_source_error");
-                                echo json_encode(array("error" => Error::display($error)));
-                                return;
+                                return Response::json(array("error" => Error::display($error)));
                             }
                         }
                     }
@@ -1509,8 +1504,7 @@ class AdminController extends Controller {
                             if($project->bookProject == "tn") {
                                 //$event->state = EventStates::L3_RECRUIT;
                                 $error[] = __("Review feature is temporary disabled");
-                                echo json_encode(array("error" => Error::display($error)));
-                                return;
+                                return Response::json(array("error" => Error::display($error)));
                             } else {
                                 $event->state = EventStates::L2_RECRUIT;
                                 $event->revisionMode = $revisionMode;
@@ -1527,46 +1521,41 @@ class AdminController extends Controller {
                     }
                     $event->admins()->sync($admins);
 
-                    echo json_encode(array("success" => __("successfully_created")));
-                    break;
+                    return Response::json(array("success" => __("successfully_created")));
 
                 case "edit":
                     if(!$event)
                     {
                         $error[] = __("event_not_exists_error");
-                        echo json_encode(array("error" => Error::display($error)));
-                        return;
+                        return Response::json(array("error" => Error::display($error)));
                     }
 
                     if(empty($admins))
                     {
                         $error[] = __('enter_admins');
-                        echo json_encode(array("error" => Error::display($error)));
-                        return;
+                        return Response::json(array("error" => Error::display($error)));
                     }
 
                     $event->admins()->sync($admins);
-                    echo json_encode(array("success" => __("successfully_updated")));
-                    break;
+                    return Response::json(array("success" => __("successfully_updated")));
 
                 case "delete":
                     if(!$event)
                     {
                         $error[] = __("event_not_exists_error");
-                        echo json_encode(array("error" => Error::display($error)));
-                        return;
+                        return Response::json(array("error" => Error::display($error)));
                     }
 
                     $event->admins()->detach();
                     $event->delete();
-                    echo json_encode(array("success" => __("successfully_deleted")));
+                    return Response::json(array("success" => __("successfully_deleted")));
 
                     break;
             }
         }
         else
         {
-            echo json_encode(array("error" => Error::display($error)));
+            return Response::json(array("error" => Error::display($error)));
         }
     }
 
@@ -1575,8 +1564,7 @@ class AdminController extends Controller {
     {
         if(!$this->_member->isGlAdmin() && !$this->_member->isProjectAdmin()) {
             $error[] = __("not_enough_rights_error");
-            echo json_encode(array("error" => Error::display($error)));
-            return;
+            return Response::json(array("error" => Error::display($error)));
         }
 
         $_POST = Gump::xss_clean($_POST);
@@ -1604,8 +1592,7 @@ class AdminController extends Controller {
 
             if (!$this->adminsProject($project)) {
                 $error[] = __("not_enough_rights_error");
-                echo json_encode(array("error" => Error::display($error)));
-                return;
+                return Response::json(array("error" => Error::display($error)));
             }
 
             $postdata = [];
@@ -1616,8 +1603,7 @@ class AdminController extends Controller {
                     if(empty($admins))
                     {
                         $error[] = __('enter_admins');
-                        echo json_encode(array("error" => Error::display($error)));
-                        return;
+                        return Response::json(array("error" => Error::display($error)));
                     }
 
                     switch ($eventLevel) {
@@ -1625,16 +1611,14 @@ class AdminController extends Controller {
                             if($event)
                             {
                                 $error[] = __("event_already_exists");
-                                echo json_encode(array("error" => Error::display($error)));
-                                return;
+                                return Response::json(array("error" => Error::display($error)));
                             }
                             break;
                         case 3:
                             if(!$event || $event->state != EventStates::TRANSLATED)
                             {
                                 $error[] = __("l2_l3_create_event_error");
-                                echo json_encode(array("error" => Error::display($error)));
-                                return;
+                                return Response::json(array("error" => Error::display($error)));
                             }
                             break;
                     }
@@ -1663,46 +1647,41 @@ class AdminController extends Controller {
                     }
                     $event->admins()->sync($admins);
 
-                    echo json_encode(array("success" => __("successfully_created")));
-                    break;
+                    return Response::json(array("success" => __("successfully_created")));
 
                 case "edit":
                     if(!$event)
                     {
                         $error[] = __("event_not_exists_error");
-                        echo json_encode(array("error" => Error::display($error)));
-                        return;
+                        return Response::json(array("error" => Error::display($error)));
                     }
 
                     if(empty($admins))
                     {
                         $error[] = __('enter_admins');
-                        echo json_encode(array("error" => Error::display($error)));
-                        return;
+                        return Response::json(array("error" => Error::display($error)));
                     }
 
                     $event->admins()->sync($admins);
-                    echo json_encode(array("success" => __("successfully_updated")));
-                    break;
+                    return Response::json(array("success" => __("successfully_updated")));
 
                 case "delete":
                     if(!$event)
                     {
                         $error[] = __("event_not_exists_error");
-                        echo json_encode(array("error" => Error::display($error)));
-                        return;
+                        return Response::json(array("error" => Error::display($error)));
                     }
 
                     $event->admins()->detach();
                     $event->delete();
-                    echo json_encode(array("success" => __("successfully_deleted")));
+                    return Response::json(array("success" => __("successfully_deleted")));
 
                     break;
             }
         }
         else
         {
-            echo json_encode(array("error" => Error::display($error)));
+            return Response::json(array("error" => Error::display($error)));
         }
     }
 
@@ -2485,7 +2464,7 @@ class AdminController extends Controller {
         $this->preferencesRepo->setLangNamesUrl($url);
 
         $result["success"] = true;
-        echo json_encode($result);
+        return Response::json($result);
     }
 
     public function updateCatalog() {
@@ -2507,7 +2486,7 @@ class AdminController extends Controller {
         //$this->preferencesRepo->setCatalogUrl($url);
 
         $result["success"] = true;
-        echo json_encode($result);
+        return Response::json($result);
     }
 
     public function clearAllCache()
@@ -2523,7 +2502,7 @@ class AdminController extends Controller {
         $this->_apiModel->clearAllCache();
         $result["success"] = true;
 
-        echo json_encode($result);
+        return Response::json($result);
     }
 
     public function createMultipleUsers()
@@ -2572,7 +2551,7 @@ class AdminController extends Controller {
         $result["success"] = true;
         $result["msg"] = $res;
 
-        echo json_encode($result);
+        return Response::json($result);
     }
 
 
@@ -2596,7 +2575,7 @@ class AdminController extends Controller {
             }
         }
 
-        echo json_encode($result);
+        return Response::json($result);
     }
 
 
@@ -2647,7 +2626,7 @@ class AdminController extends Controller {
             }
         }
 
-        echo json_encode($result);
+        return Response::json($result);
     }
 
 
@@ -2794,7 +2773,7 @@ class AdminController extends Controller {
 
         $image_file = Input::file("image");
 
-        if($image_file->isValid())
+        if($image_file != null && $image_file->isValid())
         {
             $mime = $image_file->getMimeType();
             if(in_array($mime, ["image/jpeg", "image/png", "image/gif", "application/pdf"]))
@@ -2988,7 +2967,7 @@ class AdminController extends Controller {
             }
         }
 
-        echo json_encode($result);
+        return Response::json($result);
     }
 
 
@@ -3012,7 +2991,7 @@ class AdminController extends Controller {
             }
         }
 
-        echo json_encode($result);
+        return Response::json($result);
     }
 
 
@@ -3056,7 +3035,7 @@ class AdminController extends Controller {
             $result["error"] = __("wrong_parameters");
         }
 
-        echo json_encode($result);
+        return Response::json($result);
     }
 
 
@@ -3096,7 +3075,7 @@ class AdminController extends Controller {
 
         $result["success"] = true;
 
-        echo json_encode($result);
+        return Response::json($result);
 
     }
 
@@ -3158,556 +3137,9 @@ class AdminController extends Controller {
             $result["error"] = __("wrong_parameters");
         }
 
-        echo json_encode($result);
+        return Response::json($result);
     }
 
-
-
-    // ----------------- Migration functions -------------------- //
-
-    /**
-     * Migrate to version v.6.9.0
-     */
-    function migrate8steps()
-    {
-        $data["menu"] = 1;
-
-        if (Session::get("isSuperAdmin")) {
-            $translators = $this->_eventsModel->getMembersForProject(["ulb", "udb"]);
-
-            try {
-                foreach ($translators as $translator) {
-                    $trID = $translator->trID;
-                    $step = $translator->step;
-                    $currentChapter = $translator->currentChapter;
-                    $checkerID = $translator->checkerID;
-                    $checkDone = $translator->checkDone;
-                    $verbCheck = $translator->verbCheck ? (array)json_decode($translator->verbCheck, true) : [];
-                    $peerCheck = $translator->peerCheck ? (array)json_decode($translator->peerCheck, true) : [];
-                    $kwCheck = $translator->kwCheck ? (array)json_decode($translator->kwCheck, true) : [];
-                    $crCheck = $translator->crCheck ? (array)json_decode($translator->crCheck, true) : [];
-                    $otherCheck = $translator->otherCheck ? (array)json_decode($translator->otherCheck, true) : [];
-
-                    // Migrate completed chapters
-                    $tmpVerb = [];
-                    $tmpPeer = [];
-                    $tmpKw = [];
-                    $tmpCr = [];
-                    foreach ($verbCheck as $chapter => $member) {
-                        $tmpVerb[$chapter] = is_array($member) ? $member : ["memberID" => $member, "done" => 1];
-                    }
-                    $verbCheck = $tmpVerb;
-                    foreach ($peerCheck as $chapter => $member) {
-                        $tmpPeer[$chapter] = is_array($member) ? $member : ["memberID" => $member, "done" => 2];
-                    }
-                    $peerCheck = $tmpPeer;
-                    unset($tmpPeer);
-                    foreach ($kwCheck as $chapter => $member) {
-                        $tmpKw[$chapter] = is_array($member) ? $member : ["memberID" => $member, "done" => 2];
-                    }
-                    $kwCheck = $tmpKw;
-                    unset($tmpKw);
-                    foreach ($crCheck as $chapter => $member) {
-                        $tmpCr[$chapter] = is_array($member) ? $member : ["memberID" => $member, "done" => 2];
-                    }
-                    $crCheck = $tmpCr;
-                    unset($tmpCr);
-
-                    // Migrate in-progress chapters
-                    if ($step == EventSteps::PEER_REVIEW && $currentChapter > 0) {
-                        if ($checkerID > 0 && $checkDone) {
-                            $peerCheck[$currentChapter] = ["memberID" => $checkerID, "done" => 1];
-                        } else if ($checkerID > 0 && !$checkDone) {
-                            $peerCheck[$currentChapter] = ["memberID" => $checkerID, "done" => 0];
-                        } else {
-                            $peerCheck[$currentChapter] = ["memberID" => 0, "done" => 0];
-                        }
-                    }
-                    if ($step == EventSteps::KEYWORD_CHECK && $currentChapter > 0) {
-                        if ($checkerID > 0 && $checkDone) {
-                            $kwCheck[$currentChapter] = ["memberID" => $checkerID, "done" => 1];
-                        } else if ($checkerID > 0 && !$checkDone) {
-                            $kwCheck[$currentChapter] = ["memberID" => $checkerID, "done" => 0];
-                        } else {
-                            $kwCheck[$currentChapter] = ["memberID" => 0, "done" => 0];
-                        }
-                    }
-                    if ($step == EventSteps::CONTENT_REVIEW && $currentChapter > 0) {
-                        if ($checkerID > 0 && $checkDone) {
-                            $crCheck[$currentChapter] = ["memberID" => $checkerID, "done" => 1];
-                        } else if ($checkerID > 0 && !$checkDone) {
-                            $crCheck[$currentChapter] = ["memberID" => $checkerID, "done" => 0];
-                        } else {
-                            $crCheck[$currentChapter] = ["memberID" => 0, "done" => 0];
-                        }
-                    }
-
-                    // Migrate Final Review step
-                    foreach ($crCheck as $chapter => $data) {
-                        if ($step != EventSteps::FINAL_REVIEW) {
-                            if ($data["done"] == 2)
-                                $otherCheck[$chapter] = ["memberID" => 0, "done" => 1];
-                        } else {
-                            $otherCheck[$chapter] = ["memberID" => 0, "done" => 0];
-                        }
-                    }
-
-                    $updated = $this->_eventsModel->updateTranslator(
-                        [
-                            "verbCheck" => json_encode($verbCheck),
-                            "peerCheck" => json_encode($peerCheck),
-                            "kwCheck" => json_encode($kwCheck),
-                            "crCheck" => json_encode($crCheck),
-                            "otherCheck" => json_encode($otherCheck)
-                        ],
-                        ["trID" => $trID]
-                    );
-
-                    pr("------------");
-                    pr("trID: " . $trID . ", updated: " . ($updated ? "TRUE" : "FALSE"));
-                }
-            } catch (\ErrorException $e) {
-                pr("There was an error or already migrated");
-                pr("Reason: " . $e->getMessage());
-            }
-        }
-    }
-
-    /**
-     * Migrate to version v.7.0.0
-     */
-    function migrateAdmins()
-    {
-        $data["menu"] = 1;
-
-        if (Session::get("isSuperAdmin")) {
-
-            $glAdmins = $this->_eventsModel->getSuperadminLanguages();
-            $admins = $this->_eventsModel->getAdminLanguages();
-
-            $membersCache = [];
-            $glProjectsCache = [];
-
-            try {
-                pr("Reassigning GL Project admins and Project admins");
-                foreach ($glAdmins as $admin) {
-                    $glProjectObj = null;
-                    if (!array_key_exists($admin->glID, $glProjectsCache)) {
-                        $glProjectObj = $this->glRepo->get($admin->glID);
-                        $glProjectsCache[$admin->glID] = $glProjectObj;
-                    } else {
-                        $glProjectObj = $glProjectsCache[$admin->glID];
-                    }
-
-                    $members = $admin->admins ? (array)json_decode($admin->admins, true) : [];
-                    foreach ($members as $member) {
-                        $memberObj = null;
-                        if (!array_key_exists($member, $membersCache)) {
-                            $memberObj = $this->memberRepo->get($member);
-                            $membersCache[$member] = $memberObj;
-                        } else {
-                            $memberObj = $membersCache[$member];
-                        }
-
-                        $memberObj->adminGatewayLanguages()->attach($glProjectObj);
-
-                        // Assign GL project admins to project admins
-                        foreach ($glProjectObj->projects as $project) {
-                            $memberObj->adminProjects()->attach($project);
-                        }
-                    }
-                }
-
-                pr("Reassigning Event admins");
-                foreach ($admins as $admin) {
-                    $members = $admin->admins ? (array)json_decode($admin->admins, true) : [];
-                    $members = array_merge($members, $admin->admins_l2 ? (array)json_decode($admin->admins_l2, true) : []);
-                    $members = array_merge($members, $admin->admins_l3 ? (array)json_decode($admin->admins_l3, true) : []);
-                    $members = array_unique($members);
-
-                    foreach ($members as $member) {
-                        $memberObj = null;
-                        if (!array_key_exists($member, $membersCache)) {
-                            $memberObj = $this->memberRepo->get($member);
-                            $membersCache[$member] = $memberObj;
-                        } else {
-                            $memberObj = $membersCache[$member];
-                        }
-
-                        $memberObj->adminEvents()->attach($admin->eventID);
-                    }
-                }
-
-                pr("Migration completed!");
-            } catch (\Exception $e) {
-                pr("There was an error or already migrated");
-                pr("Reason: " . $e->getMessage());
-            }
-        }
-    }
-
-    /**
-     * Migrate to version v.8.7.0
-     */
-    public function migrateObs() {
-        $data["menu"] = 1;
-
-        if (Session::get("isSuperAdmin")) {
-            $projects = $this->projectRepo->all()->filter(function($project) {
-                return $project->bookProject == "obs";
-            });
-            $projects->each(function($project) {
-                $events = $project->events;
-                $events->each(function($event) {
-                    $translations = $event->chunks;
-                    $translations->each(function($translation) {
-                        $chunk = $translation->translatedVerses ? (array)json_decode($translation->translatedVerses, true) : [];
-
-                        $translatorVerses = $chunk[EventMembers::TRANSLATOR]["verses"];
-                        if (array_key_exists("img", $translatorVerses)) {
-                            if ($translatorVerses["img"]) {
-                                $arr = [
-                                    "type" => ResourceChunkType::IMAGE,
-                                    "text" => $translatorVerses["title"],
-                                    "meta" => $translatorVerses["img"]
-                                ];
-                            } else {
-                                if ($translation->chunk > 0) {
-                                    $arr = [
-                                        "type" => ResourceChunkType::ITALIC,
-                                        "text" => $translatorVerses["title"],
-                                        "meta" => "_{}_"
-                                    ];
-                                } else {
-                                    $arr = [
-                                        "type" => ResourceChunkType::HEADING_1,
-                                        "text" => $translatorVerses["title"],
-                                        "meta" => "# {}"
-                                    ];
-                                }
-                            }
-                            $chunk[EventMembers::TRANSLATOR]["verses"] = $arr;
-                        }
-
-                        $checkerVerses = $chunk[EventMembers::CHECKER]["verses"];
-                        if (array_key_exists("img", $checkerVerses)) {
-                            if ($checkerVerses["img"]) {
-                                $arr = [
-                                    "type" => ResourceChunkType::IMAGE,
-                                    "text" => $checkerVerses["title"],
-                                    "meta" => $checkerVerses["img"]
-                                ];
-                            } else {
-                                if ($translation->chunk > 0) {
-                                    $arr = [
-                                        "type" => ResourceChunkType::ITALIC,
-                                        "text" => $checkerVerses["title"],
-                                        "meta" => "_{}_"
-                                    ];
-                                } else {
-                                    $arr = [
-                                        "type" => ResourceChunkType::HEADING_1,
-                                        "text" => $checkerVerses["title"],
-                                        "meta" => "# {}"
-                                    ];
-                                }
-                            }
-                            $chunk[EventMembers::CHECKER]["verses"] = $arr;
-                        }
-
-                        $translation->translatedVerses = json_encode($chunk);
-                        $translation->save();
-                    });
-                });
-            });
-        }
-    }
-
-    /**
-     * Migrate to version v.8.8.0
-     */
-    public function migrateProjectNames() {
-        $data["menu"] = 1;
-
-        if (Session::get("isSuperAdmin")) {
-            $updated = false;
-            $members = $this->memberRepo->all();
-            $members->each(function($member) use(&$updated) {
-                if ($member->profile) {
-                    $projects = $member->profile->projects ? (array)json_decode($member->profile->projects, true) : [];
-                    foreach ($projects as $key => $project) {
-                        switch ($project) {
-                            case "vmast":
-                                $projects[$key] = "8steps_vmast";
-                                $updated = true;
-                                break;
-                            case "l2":
-                                $projects[$key] = "revision_events";
-                                $updated = true;
-                                break;
-                            case "l3":
-                                $projects[$key] = "review_events";
-                                $updated = true;
-                                break;
-                            case "lang_input":
-                                $projects[$key] = "scripture_input";
-                                $updated = true;
-                                break;
-                        }
-                    }
-                    $member->profile->projects = json_encode($projects);
-                    $member->profile->save();
-                }
-            });
-
-            $news = $this->_newsModel->getNews();
-            foreach ($news as $item) {
-                switch ($item->category) {
-                    case "vmast":
-                        $item->category = "8steps_vmast";
-                        $updated = true;
-                        break;
-                    case "level2":
-                        $item->category = "revision_events";
-                        $updated = true;
-                        break;
-                    case "level3":
-                        $item->category = "review_events";
-                        $updated = true;
-                        break;
-                    case "notes":
-                        $item->category = "tq";
-                        $updated = true;
-                        break;
-                    case "questions":
-                        $item->category = "tn";
-                        $updated = true;
-                        break;
-                    case "words":
-                        $item->category = "tw";
-                        $updated = true;
-                        break;
-                    case "lang_input":
-                        $item->category = "scripture_input";
-                        $updated = true;
-                        break;
-                }
-
-                $this->_newsModel->updateNews([
-                    "category" => $item->category
-                ], [
-                    "id" => $item->id
-                ]);
-            }
-
-            $faqs = $this->_newsModel->getFaqs();
-            foreach ($faqs as $item) {
-                switch ($item->category) {
-                    case "vmast":
-                        $item->category = "8steps_vmast";
-                        $updated = true;
-                        break;
-                    case "level2":
-                        $item->category = "revision_events";
-                        $updated = true;
-                        break;
-                    case "level3":
-                        $item->category = "review_events";
-                        $updated = true;
-                        break;
-                    case "notes":
-                        $item->category = "tq";
-                        $updated = true;
-                        break;
-                    case "questions":
-                        $item->category = "tn";
-                        $updated = true;
-                        break;
-                    case "words":
-                        $item->category = "tw";
-                        $updated = true;
-                        break;
-                    case "lang_input":
-                        $item->category = "scripture_input";
-                        $updated = true;
-                        break;
-                }
-
-                $this->_newsModel->updateFaqs([
-                    "category" => $item->category
-                ], [
-                    "id" => $item->id
-                ]);
-            }
-
-            if ($updated) {
-                pr("Migrated successfully!");
-            }
-        }
-    }
-
-    public function migrateInputMode() {
-        $data["menu"] = 1;
-
-        if (Session::get("isSuperAdmin")) {
-            $updated = false;
-            $events = $this->eventRepo->all();
-            $events->each(function($event) use (&$updated) {
-                switch ($event->inputMode) {
-                    case "0":
-                        $event->inputMode = InputMode::NORMAL;
-                        $updated = true;
-                        break;
-                    case "1":
-                        $event->inputMode = InputMode::SCRIPTURE_INPUT;
-                        $updated = true;
-                        break;
-                }
-                $event->save();
-            });
-
-            if ($updated) {
-                pr("Migrated successfully!");
-            }
-        }
-    }
-
-    public function migrateVerseByVerseCheck() {
-        if (Session::get("isSuperAdmin")) {
-            $updated = false;
-
-            $events = $this->eventRepo->all();
-            $specUser = $this->memberRepo->getByUsername("spec");
-            $events->each(function($event) use (&$updated, $specUser) {
-                $mode = $event->project->bookProject;
-
-                if (in_array($mode, ["ulb","udb"])) {
-                    $event->translators->each(function($translator) use (&$updated, $specUser, $event) {
-                        $memberID = $translator->memberID;
-                        $crc = $translator->pivot->crCheck ? (array)json_decode($translator->pivot->crCheck, true) : [];
-                        foreach ($crc as $chapter => $data) {
-                            $crc[$chapter]["memberID2"] = 0;
-                            $crc[$chapter]["done2"] = 0;
-
-                            if ($data["done"] > 0) {
-                                $crc[$chapter]["memberID2"] = $specUser->memberID;
-                                $crc[$chapter]["done2"] = 1;
-                            }
-                        }
-                        $postData = ["crCheck" => json_encode($crc)];
-                        $event->translators()->updateExistingPivot($memberID, $postData);
-                        $updated = true;
-                    });
-                }
-            });
-
-            if ($updated) {
-                pr("Migrated successfully!");
-            }
-        }
-    }
-
-    public function migrateBookChapterTitles() {
-        if (Session::get("isSuperAdmin")) {
-            $events = $this->eventRepo->all();
-
-            $events->each(function($event) {
-                $mode = $event->project->bookProject;
-                $source = $event->project->sourceBible;
-
-                if (in_array($mode, ["ulb","udb"]) || ($mode == "sun" && $source != "odb")) {
-                    foreach ($event->chapters as $chapter) {
-                        $chunks = $chapter->chunks ? (array)json_decode($chapter->chunks, true) : [];
-                        if (empty($chunks)) continue;
-
-                        // Not migrated
-                        if (isset($chunks[0][0]) && $chunks[0][0] > 0) {
-                            $chapterChunkIndex = 0;
-                            if ($chapter->chapter == 1) {
-                                // Create book title
-                                $title = $event->bookInfo->name;
-                                $this->createTitleChunk($event, $chapter, $chunks, $title, 0);
-                                $chapterChunkIndex = 1;
-                            }
-
-                            // Create chapter title
-                            $title = __("chapter", $chapter->chapter);
-                            $this->createTitleChunk($event, $chapter, $chunks, $title, $chapterChunkIndex);
-                        } elseif (isset($chunks[1][0]) && $chunks[1][0] > 0) {
-                            // Partially migrated (only book title)
-                            if ($chapter->chapter == 1) {
-                                // Create chapter title
-                                $title = __("chapter", $chapter->chapter);
-                                $this->createTitleChunk($event, $chapter, $chunks, $title, 1);
-                            }
-                        }
-                    }
-                }
-            });
-
-            pr("Migrated successfully!");
-        }
-    }
-
-    private function createTitleChunk($event, $chapter, &$chunks, $title, $chunkIndex) {
-        $mode = $event->project->bookProject;
-
-        // Create book title translation and update current translation chunk positions
-        $translations = $event->translations()->where("chapter", $chapter->chapter)->get();
-        if ($translations->count() > 0) {
-            $titleTranslation = null;
-            foreach ($translations as $translation) {
-                $verse = $chunks[$translation->chunk][0];
-                if ($verse > 0) {
-                    $translation->chunk = $translation->chunk + 1;
-                    $translation->save();
-                }
-
-                if ($titleTranslation == null) {
-                    $tr = $mode == "sun" ? ["symbols" => $title, "bt" => $title] : ["blind" => $title];
-                    $tr["verses"] = [$title];
-
-                    $translationVerses = [
-                        EventMembers::TRANSLATOR => $tr,
-                        EventMembers::L2_CHECKER => ["verses" => [$title]],
-                        EventMembers::L3_CHECKER => ["verses" => [$title]]
-                    ];
-                    $encoded = json_encode($translationVerses);
-                    $titleTranslation = $translation->replicate()->fill([
-                        "chunk" => $chunkIndex,
-                        "firstvs" => 0,
-                        "translatedVerses" => $encoded
-                    ]);
-                    $titleTranslation->save();
-                }
-            }
-
-            // Update current chunk for translator
-            $chapter->translator->currentChunk = $chapter->translator->currentChunk + 1;
-            $chapter->translator->save();
-
-            // Update comment chunk positions
-            $comments = $event->comments()->where("chapter", $chapter->chapter)->get();
-            foreach ($comments as $comment) {
-                $comment->chunk = $comment->chunk + 1;
-                $comment->save();
-            }
-
-            // Update keyword chunk positions
-            $keywords = $event->keywords()->where("chapter", $chapter->chapter)->get();
-            foreach ($keywords as $keyword) {
-                $keyword->chunk = $keyword->chunk + 1;
-                $keyword->save();
-            }
-        }
-
-        // Update chapter chunks
-        array_unshift($chunks, [0]);
-        $chapter->chunks = json_encode($chunks);
-        $chapter->save();
-    }
-
-    /** Whether the signed-in member administers $project or its gateway language. */
     private function adminsProject($project): bool
     {
         return $project
