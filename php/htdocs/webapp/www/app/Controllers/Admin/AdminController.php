@@ -156,10 +156,14 @@ class AdminController extends Controller {
         $data['menu'] = 1;
         $gatewayLanguage = $this->glRepo->get($glID);
 
+        if (!$gatewayLanguage) {
+            Url::redirect("/admin");
+        }
+
         $isGlAdmin = $gatewayLanguage->admins->contains($this->_member);
         $hasGlProjects = !$gatewayLanguage->projects->intersect($this->_member->adminProjects)->isEmpty();
 
-        if (!$gatewayLanguage || (!$hasGlProjects && !$isGlAdmin)) {
+        if (!$hasGlProjects && !$isGlAdmin) {
             Url::redirect("/admin");
         }
 
@@ -341,6 +345,13 @@ class AdminController extends Controller {
         $bookProject = isset($_POST['bookProject']) && $_POST['bookProject'] != "" ? $_POST['bookProject'] : null;
         $importLevel = isset($_POST['importLevel']) && $_POST['importLevel'] != "" ? (integer)$_POST['importLevel'] : 1;
         $importProject = isset($_POST['importProject']) && $_POST['importProject'] != "" ? $_POST['importProject'] : null;
+
+        // Only into the admin's own project, and only into an event of that project
+        $event = $this->eventRepo->get($eventID);
+        if(!$this->adminsProject($this->projectRepo->get($projectID)) || ($event && $event->projectID != $projectID)) {
+            $response["error"] = __("not_enough_rights_error");
+            return Response::json($response);
+        }
 
         if($import !== null && $bookCode != null && $bookProject != null && $importProject != null) {
             switch ($type) {
@@ -754,10 +765,10 @@ class AdminController extends Controller {
         if(!isset($response["error"]))
         {
             $project = $this->projectRepo->get($projectID);
-            $project->load("admins");
 
             if($project && $project->gatewayLanguage->admins->contains($this->_member))
             {
+                $project->load("admins");
                 $response["success"] = true;
                 $response["project"] = $project;
             }
@@ -930,6 +941,12 @@ class AdminController extends Controller {
         $glAdmins = isset($_POST['gl_admins']) && !empty($_POST['gl_admins']) ? array_unique($_POST['gl_admins']) : [];
 
         $gatewayLanguage = $this->glRepo->where("glID", $glID)->first();
+
+        if(!$gatewayLanguage)
+        {
+            $response["error"] = __("gateway_language_not_exist");
+            return Response::json($response);
+        }
 
         $glAdmins = array_filter($glAdmins, function($elm) {
             return is_numeric($elm);
@@ -1319,7 +1336,7 @@ class AdminController extends Controller {
     public function getAllLanguages()
     {
         if(!$this->_member->isGlAdmin() && !$this->_member->isProjectAdmin()) {
-            echo json_encode([]);
+            return Response::json([]);
         }
 
         echo $this->languageRepo->all()->toJson();
@@ -2794,7 +2811,7 @@ class AdminController extends Controller {
 
         $image_file = Input::file("image");
 
-        if($image_file->isValid())
+        if($image_file != null && $image_file->isValid())
         {
             $mime = $image_file->getMimeType();
             if(in_array($mime, ["image/jpeg", "image/png", "image/gif", "application/pdf"]))
