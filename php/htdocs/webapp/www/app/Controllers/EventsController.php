@@ -9059,7 +9059,8 @@ class EventsController extends Controller {
                                     // Update L3 if it's empty
                                     foreach ($translation as $tr) {
                                         if (empty($tr[EventMembers::L3_CHECKER]["verses"])) {
-                                            $tr[EventMembers::L3_CHECKER]["verses"] = $tr[EventMembers::TRANSLATOR]["verses"];
+                                            $tr[EventMembers::L3_CHECKER]["verses"] = $tr[EventMembers::L2_CHECKER]["verses"]
+                                                ?: $tr[EventMembers::TRANSLATOR]["verses"];
                                             $tID = $tr["tID"];
                                             unset($tr["tID"]);
                                             $this->translationModel->updateTranslation(
