@@ -123,6 +123,8 @@ class ManageController extends Controller {
     public function manage($eventID)
     {
         $event = $this->eventRepo->get($eventID);
+        $tmpChapters = [];
+        $members = [];
 
         if ($event) {
             if (!$this->isAdmin($event)) {
@@ -209,6 +211,8 @@ class ManageController extends Controller {
     public function manageTw($eventID)
     {
         $event = $this->eventRepo->get($eventID);
+        $tmpChapters = [];
+        $members = [];
 
         if ($event) {
             if (!$this->isAdmin($event)) {
@@ -281,6 +285,8 @@ class ManageController extends Controller {
     public function manageWords($eventID)
     {
         $event = $this->eventRepo->get($eventID);
+        $tmpChapters = [];
+        $members = [];
 
         if ($event) {
             if (!$this->isAdmin($event)) {
@@ -386,6 +392,8 @@ class ManageController extends Controller {
     public function manageRevision($eventID)
     {
         $event = $this->eventRepo->get($eventID);
+        $tmpChapters = [];
+        $members = [];
 
         $data["menu"] = 1;
         $data["notifications"] = $this->renderedNotifications;
@@ -452,6 +460,8 @@ class ManageController extends Controller {
     public function manageReview($eventID)
     {
         $event = $this->eventRepo->get($eventID);
+        $tmpChapters = [];
+        $members = [];
 
         $data["menu"] = 1;
         $data["notifications"] = $this->renderedNotifications;
@@ -606,8 +616,6 @@ class ManageController extends Controller {
                         return;
                     }
 
-                    $event->update(["state" => $prevState]);
-
                     $currentStep = $this->getMemberCurrentStep($member, $chapter, $chapterDone, $mode, $manageMode);
                     $prevStep = $this->getMemberPreviousStep($currentStep, $allSteps, $mode, $chk, $chapter);
                     $isCheck = Tools::isHelp($mode) && $currentStep != EventSteps::PRAY && $chk;
@@ -659,7 +667,7 @@ class ManageController extends Controller {
                         return;
                     }
 
-                    $postData = $this->moveMemberStepBack($member, $chapter, $mode, $currentStep, $prevStep, $confirm, $chk);
+                    $postData = $this->moveMemberStepBack($member, $chapter, $mode, $currentStep, $prevStep, $confirm, $chk, $manageMode);
 
                     if (!empty($postData)) {
                         if (in_array("hasTranslation", $postData, true)) {
@@ -681,6 +689,11 @@ class ManageController extends Controller {
 
                         $member->update($postData);
 
+                        // A finished event is open again now; one that has not started stays as it is
+                        if (EventStates::enum($event->state) > EventStates::enum($prevState)) {
+                            $event->update(["state" => $prevState]);
+                        }
+
                         $response["success"] = true;
                         $response["message"] = !$chk && $manageMode == "l1"
                             ? __("moved_back_success")
@@ -699,10 +712,10 @@ class ManageController extends Controller {
         echo json_encode($response);
     }
 
-    private function moveMemberStepBack($member, $chapter, $mode, $fromStep, $toStep, $confirm, $chk) {
-        if (EventStates::enum($member->event->state) >= EventStates::enum(EventStates::L3_CHECK)) {
+    private function moveMemberStepBack($member, $chapter, $mode, $fromStep, $toStep, $confirm, $chk, $manageMode) {
+        if ($manageMode == "l3") {
             return $this->moveMemberStepBackReview($member, $chapter, "l3", $fromStep, $toStep);
-        } elseif (EventStates::enum($member->event->state) >= EventStates::enum(EventStates::L2_CHECK)) {
+        } elseif ($manageMode == "l2") {
             return $this->moveMemberStepBackRevision($member, $chapter, $mode, $fromStep, $toStep);
         }
 
@@ -1369,8 +1382,6 @@ class ManageController extends Controller {
                                 return;
                             }
 
-                            $event->update(["state" => $prevState]);
-
                             $translations = $event->translations()->where("chapter", $chapter)->get();
 
                             // Check if chapter has translations
@@ -1567,6 +1578,11 @@ class ManageController extends Controller {
                             } else {
                                 $response["message"] = __("event_translating_exit_error");
                                 $response["confirm"] = AssignChapterConfirm::ASSIGN;
+                            }
+
+                            // A finished event is open again now; one that has not started stays as it is
+                            if ($response["success"] && EventStates::enum($event->state) > EventStates::enum($prevState)) {
+                                $event->update(["state" => $prevState]);
                             }
                         } else if ($action == "add" && $manageMode == "l2") {
                             if ($data["chapters"][$chapter]["l2memberID"] == 0) {
