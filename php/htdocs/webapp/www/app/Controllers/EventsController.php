@@ -10523,7 +10523,7 @@ class EventsController extends Controller {
             }
         }
 
-        echo json_encode($response);
+        return Response::json($response);
     }
 
     public function autoSaveVerseInputMode()
@@ -10561,7 +10561,7 @@ class EventsController extends Controller {
             }
         }
 
-        echo json_encode($response);
+        return Response::json($response);
     }
 
     public function saveComment()
@@ -10627,7 +10627,7 @@ class EventsController extends Controller {
             }
         }
 
-        echo json_encode($response);
+        return Response::json($response);
     }
 
     public function deleteComment()
@@ -10652,7 +10652,7 @@ class EventsController extends Controller {
             }
         }
 
-        echo json_encode($response);
+        return Response::json($response);
     }
 
     public function getKeywords()
@@ -10688,7 +10688,7 @@ class EventsController extends Controller {
             }
         }
 
-        echo json_encode($response);
+        return Response::json($response);
     }
 
     public function saveKeyword()
@@ -10796,8 +10796,7 @@ class EventsController extends Controller {
                             $result = $this->translationModel->deleteKeyword($keyword[0]->kID);
                         } else {
                             $response["error"] = __("keyword_exists_error");
-                            echo json_encode($response);
-                            return;
+                            return Response::json($response);
                         }
                     } else {
                         if ($canCreate) {
@@ -10824,7 +10823,7 @@ class EventsController extends Controller {
             }
         }
 
-        echo json_encode($response);
+        return Response::json($response);
     }
 
     /**
@@ -11219,7 +11218,7 @@ class EventsController extends Controller {
             $response["error"] = "forbidden_name_format";
         }
 
-        echo json_encode($response);
+        return Response::json($response);
     }
 
     public function applyNotification($noteID) {
@@ -11267,7 +11266,7 @@ class EventsController extends Controller {
             $response["success"] = true;
         }
 
-        echo json_encode($response);
+        return Response::json($response);
     }
 
     /**
@@ -11284,7 +11283,7 @@ class EventsController extends Controller {
         }
 
         $data["success"] = true;
-        echo json_encode($data);
+        return Response::json($data);
     }
 
 
@@ -11813,7 +11812,7 @@ class EventsController extends Controller {
             $response["error"] = __("error_occurred", ["wrong parameters"]);
         }
         
-        echo json_encode($response);
+        return Response::json($response);
     }
 
     public function checkInternet() {
