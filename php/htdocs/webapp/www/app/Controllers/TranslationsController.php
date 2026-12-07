@@ -121,6 +121,10 @@ class TranslationsController extends Controller
         $data['bookInfo'] = $this->_model->getBookInfo($bookCode);
         $data['book'] = "";
 
+        if (empty($data['bookInfo'])) {
+            Url::redirect("translations/$lang/$bookProject/$sourceBible");
+        }
+
         $parsedown = new Parsedown();
 
         if(!empty($book)) {
@@ -155,7 +159,8 @@ class TranslationsController extends Controller
                 $chapter = $chapters[0];
                 $chapterTitle = __("chapter", [$chapterNumber]);
 
-                if (!in_array($bookProject, ["tn","tq","tw","obs","bc","bca"])) {
+                // ODB and radio chunks hold sections, not book and chapter titles
+                if (!in_array($bookProject, ["tn","tq","tw","obs","bc","bca"]) && !in_array($sourceBible, ["odb","rad"])) {
                     if (!$bookTitleRendered && $chapterNumber == 1) {
                         $verses = $chap[0]->translatedVerses ? json_decode($chap[0]->translatedVerses) : null;
                         $data["data"]->bookTitle = $this->getVerseContent($verses);
@@ -327,28 +332,24 @@ class TranslationsController extends Controller
                 foreach ($odbBook as $chapter => $topic) {
                     $data["book"] .= '<h2 class="chapter_title">'.__("devotion_number", ["devotion" => $chapter]).'</h2>';
 
-                    if(trim($topic[OdbSections::enum(OdbSections::TITLE)]) != "")
-                        $data["book"] .= '<p class="odb_section">'.$topic[OdbSections::enum(OdbSections::TITLE)].'</p>';
+                    // Sections that are empty in the source are not in the translation
+                    $section = function($section) use ($topic) {
+                        $text = $topic[OdbSections::enum($section)] ?? "";
+                        return trim($text) != "" ? '<p class="odb_section">'.$text.'</p>' : "";
+                    };
 
-                    if(trim($topic[OdbSections::enum(OdbSections::PASSAGE)]) != "")
-                        $data["book"] .= '<p class="odb_section">'.$topic[OdbSections::enum(OdbSections::PASSAGE)].'</p>';
+                    $data["book"] .= $section(OdbSections::TITLE);
+                    $data["book"] .= $section(OdbSections::PASSAGE);
+                    $data["book"] .= $section(OdbSections::VERSE);
 
-                    if(trim($topic[OdbSections::enum(OdbSections::PASSAGE)]) != "")
-                        $data["book"] .= '<p class="odb_section">'.$topic[OdbSections::enum(OdbSections::VERSE)].'</p>';
-
-                    foreach ($topic[OdbSections::enum(OdbSections::CONTENT)] as $key => $p) {
+                    foreach ($topic[OdbSections::enum(OdbSections::CONTENT)] ?? [] as $key => $p) {
                         if(trim($p) != "")
                             $data["book"] .= '<p '.($key == 0 ? 'class="odb_section"' : '').'>'.$p.'</p>';
                     }
 
-                    if(trim($topic[OdbSections::enum(OdbSections::AUTHOR)]) != "")
-                        $data["book"] .= '<p class="odb_section">'.$topic[OdbSections::enum(OdbSections::AUTHOR)].'</p>';
-
-                    if(trim($topic[OdbSections::enum(OdbSections::BIBLE_IN_A_YEAR)]) != "")
-                        $data["book"] .= '<p class="odb_section">'.$topic[OdbSections::enum(OdbSections::BIBLE_IN_A_YEAR)].'</p>';
-
-                    if(trim($topic[OdbSections::enum(OdbSections::THOUGHT)]) != "")
-                        $data["book"] .= '<p class="odb_section">'.$topic[OdbSections::enum(OdbSections::THOUGHT)].'</p>';
+                    $data["book"] .= $section(OdbSections::AUTHOR);
+                    $data["book"] .= $section(OdbSections::BIBLE_IN_A_YEAR);
+                    $data["book"] .= $section(OdbSections::THOUGHT);
                 }
             } elseif (!empty($radioBook)) {
                 // Render Radio book
@@ -368,7 +369,7 @@ class TranslationsController extends Controller
                                 else
                                     $data["book"] .= '<p>'.$item.'</p>';
                         }
-                        $data["book"] .= "<div>";
+                        $data["book"] .= "</div>";
                     }
                 }
             }
@@ -449,6 +450,7 @@ class TranslationsController extends Controller
                 $projectFiles = $this->getMdProjectFiles($books);
                 $filename = $books[0]->targetLang."_" . $bookProject . "_".$books[0]->bookCode . ".zip";
                 $this->_model->generateZip($filename, $projectFiles, true);
+                return;
             }
         }
 
@@ -463,6 +465,7 @@ class TranslationsController extends Controller
                 $projectFiles = $this->getMdTwProjectFiles($books);
                 $filename = $lang . "_tw_" . $books[0]->bookName. ".zip";
                 $this->_model->generateZip($filename, $projectFiles, true);
+                return;
             }
         }
 
@@ -488,6 +491,7 @@ class TranslationsController extends Controller
 
                 $filename = "{$lang}_$resourceName.zip";
                 $this->_model->generateZip($filename, $projectFiles, true);
+                return;
             }
         }
 
@@ -1143,6 +1147,8 @@ class TranslationsController extends Controller
 
             if(!empty($verses->{EventMembers::L3_CHECKER}->verses)) {
                 $text = $verses->{EventMembers::L3_CHECKER}->verses;
+            } elseif (!empty($verses->{EventMembers::CHECKER}->verses)) {
+                $text = $verses->{EventMembers::CHECKER}->verses;
             } else {
                 $text = $verses->{EventMembers::TRANSLATOR}->verses;
             }
