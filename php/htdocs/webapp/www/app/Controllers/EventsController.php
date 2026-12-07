@@ -1190,10 +1190,13 @@ class EventsController extends Controller {
                                         $chaptersDB = $this->eventModel->getChapters($data["event"][0]->eventID);
 
                                         foreach ($chaptersDB as $chapter) {
+                                            $finalReview = $chapter["otherCheck"] ? (array)json_decode($chapter["otherCheck"], true) : [];
+
                                             $tmp["trID"] = $chapter["trID"];
                                             $tmp["memberID"] = $chapter["memberID"];
                                             $tmp["chunks"] = $chapter["chunks"] ? (array)json_decode($chapter["chunks"], true) : [];
-                                            $tmp["done"] = $chapter["done"];
+                                            $tmp["done"] = $chapter["chapter"] == $data["event"][0]->currentChapter
+                                                || ($finalReview[$chapter["chapter"]]["done"] ?? 0) == 1;
 
                                             $chapters[$chapter["chapter"]] = $tmp;
                                         }
@@ -3083,7 +3086,7 @@ class EventsController extends Controller {
                             }
                         } else {
                             $this->eventModel->updateTranslator(["step" => EventSteps::NONE], ["trID" => $data["event"][0]->trID]);
-                            Url::redirect('events/translator-odb-sun/' . $data["event"][0]->eventID);
+                            Url::redirect('events/translator-rad/' . $data["event"][0]->eventID);
                         }
 
                         if (isset($_POST) && !empty($_POST)) {
@@ -5923,7 +5926,7 @@ class EventsController extends Controller {
                                         $chapters[$chapter["chapter"]] = $tmp;
                                     }
 
-                                    $chapters[$data["event"][0]->currentChapter]["done"] = true;
+                                    $chapters[$data["event"][0]->currentChapter]["checked"] = true;
 
                                     // Check if whole book is finished
                                     if ($this->checkBookFinished($chapters, $data["event"][0]->chaptersNum, true)) {
@@ -6100,8 +6103,8 @@ class EventsController extends Controller {
                                 "eventID" => $data["event"][0]->eventID,
                                 "chapter" => $data["event"][0]->currentChapter]);
 
-                            // Check if whole scripture is finished
-                            if ($this->checkBookFinished($chapters, $data["event"][0]->chaptersNum + 1, true)) {
+                            // Check if whole book is finished (radio has no introduction chapter)
+                            if ($this->checkBookFinished($chapters, $data["event"][0]->chaptersNum, true)) {
                                 $this->eventModel->updateEvent([
                                     "state" => EventStates::TRANSLATED,
                                     "dateTo" => date("Y-m-d H:i:s", time())],
@@ -6714,8 +6717,8 @@ class EventsController extends Controller {
                                             "eventID" => $event->eventID,
                                             "chapter" => $event->currentChapter]);
 
-                                        // Check if whole scripture is finished
-                                        if ($this->checkBookFinished($chapters, $event->chaptersNum, true)) {
+                                        // Check if the whole book is finished: its chapters and the introduction (chapter 0)
+                                        if ($this->checkBookFinished($chapters, $event->chaptersNum + 1, true)) {
                                             $this->eventModel->updateEvent([
                                                 "state" => EventStates::TRANSLATED,
                                                 "dateTo" => date("Y-m-d H:i:s", time())],
@@ -7617,10 +7620,10 @@ class EventsController extends Controller {
 
                                     // Check if the whole book was checked and set its state to L2_CHECKED
                                     $chapters = [];
-                                    $events = $this->eventModel->getMembersForRevisionEvent($data["event"][0]->eventID);
+                                    $eventCheckers = $this->eventModel->getMembersForRevisionEvent($data["event"][0]->eventID);
 
-                                    foreach ($events as $event) {
-                                        $cr = $event["crCheck"] ? (array)json_decode($event["crCheck"], true) : [];
+                                    foreach ($eventCheckers as $checker) {
+                                        $cr = $checker["crCheck"] ? (array)json_decode($checker["crCheck"], true) : [];
                                         if (!empty($cr)) {
                                             $chapters += $cr;
                                         }
@@ -7629,7 +7632,8 @@ class EventsController extends Controller {
                                     if (sizeof($chapters) == $data["event"][0]->chaptersNum) {
                                         $allDone = true;
                                         foreach ($chapters as $chapter) {
-                                            if ($chapter["done"] == 0) {
+                                            // 1 means approved by the peer, 2 finished by the reviser
+                                            if ($chapter["done"] != 2) {
                                                 $allDone = false;
                                                 break;
                                             }
@@ -9055,7 +9059,8 @@ class EventsController extends Controller {
                                     // Update L3 if it's empty
                                     foreach ($translation as $tr) {
                                         if (empty($tr[EventMembers::L3_CHECKER]["verses"])) {
-                                            $tr[EventMembers::L3_CHECKER]["verses"] = $tr[EventMembers::TRANSLATOR]["verses"];
+                                            $tr[EventMembers::L3_CHECKER]["verses"] = $tr[EventMembers::L2_CHECKER]["verses"]
+                                                ?: $tr[EventMembers::TRANSLATOR]["verses"];
                                             $tID = $tr["tID"];
                                             unset($tr["tID"]);
                                             $this->translationModel->updateTranslation(
@@ -10518,7 +10523,7 @@ class EventsController extends Controller {
             }
         }
 
-        echo json_encode($response);
+        return Response::json($response);
     }
 
     public function autoSaveVerseInputMode()
@@ -10556,7 +10561,7 @@ class EventsController extends Controller {
             }
         }
 
-        echo json_encode($response);
+        return Response::json($response);
     }
 
     public function saveComment()
@@ -10622,7 +10627,7 @@ class EventsController extends Controller {
             }
         }
 
-        echo json_encode($response);
+        return Response::json($response);
     }
 
     public function deleteComment()
@@ -10647,7 +10652,7 @@ class EventsController extends Controller {
             }
         }
 
-        echo json_encode($response);
+        return Response::json($response);
     }
 
     public function getKeywords()
@@ -10659,7 +10664,19 @@ class EventsController extends Controller {
         $eventID = isset($_POST["eventID"]) && $_POST["eventID"] != "" ? (integer)$_POST["eventID"] : null;
         $chapter = isset($_POST["chapter"]) && $_POST["chapter"] != "" ? (integer)$_POST["chapter"] : null;
 
-        if ($eventID !== null && $chapter !== null) {
+        // Only members of the event may read its keywords
+        $memberID = Session::get("memberID");
+        $canRead = (bool)Session::get("isSuperAdmin");
+        if ($eventID !== null) {
+            foreach ($this->eventModel->getEventMemberInfo($eventID, $memberID) as $info) {
+                if (in_array($memberID, [$info->translator, $info->l2checker, $info->l3checker])) {
+                    $canRead = true;
+                    break;
+                }
+            }
+        }
+
+        if ($canRead && $chapter !== null) {
             $keywords = $this->translationModel->getKeywords([
                 "eventID" => $eventID,
                 "chapter" => $chapter
@@ -10671,7 +10688,7 @@ class EventsController extends Controller {
             }
         }
 
-        echo json_encode($response);
+        return Response::json($response);
     }
 
     public function saveKeyword()
@@ -10779,8 +10796,7 @@ class EventsController extends Controller {
                             $result = $this->translationModel->deleteKeyword($keyword[0]->kID);
                         } else {
                             $response["error"] = __("keyword_exists_error");
-                            echo json_encode($response);
-                            return;
+                            return Response::json($response);
                         }
                     } else {
                         if ($canCreate) {
@@ -10807,7 +10823,7 @@ class EventsController extends Controller {
             }
         }
 
-        echo json_encode($response);
+        return Response::json($response);
     }
 
     /**
@@ -11202,7 +11218,7 @@ class EventsController extends Controller {
             $response["error"] = "forbidden_name_format";
         }
 
-        echo json_encode($response);
+        return Response::json($response);
     }
 
     public function applyNotification($noteID) {
@@ -11250,7 +11266,7 @@ class EventsController extends Controller {
             $response["success"] = true;
         }
 
-        echo json_encode($response);
+        return Response::json($response);
     }
 
     /**
@@ -11267,7 +11283,7 @@ class EventsController extends Controller {
         }
 
         $data["success"] = true;
-        echo json_encode($data);
+        return Response::json($data);
     }
 
 
@@ -11796,7 +11812,7 @@ class EventsController extends Controller {
             $response["error"] = __("error_occurred", ["wrong parameters"]);
         }
         
-        echo json_encode($response);
+        return Response::json($response);
     }
 
     public function checkInternet() {

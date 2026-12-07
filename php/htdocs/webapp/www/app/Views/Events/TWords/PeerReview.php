@@ -34,7 +34,7 @@ require(app_path() . "Views/Components/CommentEditor.php");
                         ." [".$data["group"][0]."...".$data["group"][sizeof($data["group"])-1]."]</span>"?></h4>
 
                 <div id="my_notes_content" class="my_content">
-                    <?php foreach($data["chunks"] as $chunkNo => $chunk): $verse = $chunk[0]; ?>
+                    <?php foreach($data["chunks"] as $chunkNo => $chunk): ?>
                     <div class="row note_chunk">
                         <div class="row">
                             <div class="col-md-4" style="color: #00a74d; font-weight: bold;">
