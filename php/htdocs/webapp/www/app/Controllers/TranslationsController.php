@@ -369,7 +369,7 @@ class TranslationsController extends Controller
                                 else
                                     $data["book"] .= '<p>'.$item.'</p>';
                         }
-                        $data["book"] .= "<div>";
+                        $data["book"] .= "</div>";
                     }
                 }
             }

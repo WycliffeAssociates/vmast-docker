@@ -246,7 +246,7 @@ class TranslationsTest extends HttpTestCase
 
         $page = (string)$this->get('/translations/id/rad/rad/b01')->getContent();
         $this->assertStringContainsString('<h2 class="chapter_title">Bagian 1</h2>', $page);
-        $this->assertStringContainsString('<p><strong>Penyiar</strong></p><p>Selamat datang.</p>', $page);
+        $this->assertStringContainsString('<div class="radio_section"><p><strong>Penyiar</strong></p><p>Selamat datang.</p></div>', $page);
     }
 
     public function testDevotionsArePublishedBySection(): void
